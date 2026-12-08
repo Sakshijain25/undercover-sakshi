@@ -14,6 +14,7 @@ We want an AI agent, the UnderCover Agent, to work the queue the way a handler d
 - approve, decline or refer the claim
 - work out the payout when it approves
 - explain the decision in two or three sentences, along with the relevant section of the policy
+- draft message for customer with final result
 
 Our goal is to handle claims straight through, as accurately as our handlers do.
 
@@ -40,4 +41,3 @@ Everything is in `data/`, described in `data/README.md`: the claims queue, the p
 - The claims manual. For the pilot, the agent works from the policy wording alone.
 - No sign-in. Everyone who uses the screens sees everything.
 - No real payments.
-- No messages to customers.
