@@ -78,16 +78,16 @@ Refusals come back as `409` with a `detail` that says why in plain English, such
 
 **Success criteria**
 
-- [ ] `npm run seed` prints `Seeded 25 claims, 50 policies, 49 customers, 3 handlers`, and running it twice gives the same counts.
-- [ ] `curl -s localhost:8000/api/claims` returns 25 claims, each with status `waiting`, its customer's name, its type and the amount claimed.
-- [ ] `curl -s localhost:8000/api/claims/CLM-1001` returns Maya Patel's trip delay with its story, 3 items, 4 documents, status `waiting` and no decision.
-- [ ] `curl -s localhost:8000/api/claims/CLM-9999` returns `404` with `{"detail": "Claim CLM-9999 not found"}`.
-- [ ] `curl -s localhost:8000/api/policies/POL-2001` returns the Premium plan with `trip_delay_max` 800.0 and `deductible` 50.0, and its add-ons (none) as details, not just names.
-- [ ] `curl -s localhost:8000/api/customers/CUS-3001` includes `CLM-0412` in the claim history.
-- [ ] `curl -s localhost:8000/api/policy-wording` returns text starting `# UnderCover Travel Insurance: Policy Wording`.
-- [ ] A pytest test walks the app's routes and checks that each has an `operation_id` and a one-line docstring, and that the OpenAPI schema has no optional parameters or optional body fields. It stays in place and covers every later route.
-- [ ] `grep -rn "evals\|claims_manual" backend agent --include=*.py` finds nothing outside the test that checks for it.
-- [ ] `npm run check:python` passes with coverage at 80% or more.
+- [x] `npm run seed` prints `Seeded 25 claims, 50 policies, 49 customers, 3 handlers`, and running it twice gives the same counts.
+- [x] `curl -s localhost:8000/api/claims` returns 25 claims, each with status `waiting`, its customer's name, its type and the amount claimed.
+- [x] `curl -s localhost:8000/api/claims/CLM-1001` returns Maya Patel's trip delay with its story, 3 items, 4 documents, status `waiting` and no decision.
+- [x] `curl -s localhost:8000/api/claims/CLM-9999` returns `404` with `{"detail": "Claim CLM-9999 not found"}`.
+- [x] `curl -s localhost:8000/api/policies/POL-2001` returns the Premium plan with `trip_delay_max` 800.0 and `deductible` 50.0, and its add-ons (none) as details, not just names.
+- [x] `curl -s localhost:8000/api/customers/CUS-3001` includes `CLM-0412` in the claim history.
+- [x] `curl -s localhost:8000/api/policy-wording` returns text starting `# UnderCover Travel Insurance: Policy Wording`.
+- [x] A pytest test walks the app's routes and checks that each has an `operation_id` and a one-line docstring, and that the OpenAPI schema has no optional parameters or optional body fields. It stays in place and covers every later route.
+- [x] `grep -rn "evals\|claims_manual" backend agent --include=*.py` finds nothing outside the test that checks for it.
+- [x] `npm run check:python` passes with coverage at 80% or more.
 
 ## Phase 2: Decisions, payments and the sign-off rule
 
