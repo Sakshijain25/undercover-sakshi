@@ -113,7 +113,7 @@ Refusals come back as `409` with a `detail` that says why in plain English, such
 
 - `backend/instructions.md` and `get_instructions`. The instructions give the agent its job and how to do it: read the claim, the policy and the customer's history; decide from the policy wording alone; refer when the claim needs a person's judgment or more information; work out the payout from the plan's limits and deductible and section 10 of the wording; give the reason in two or three sentences and name the section by number and title, such as "3. Trip Delay"; draft a short, plain message to the customer with the result; record the decision once; pay approved claims, knowing payouts over $1,000 wait for a handler's sign-off. They don't script every step.
 - The agent's five tools in `agent/main.py`, each one call to the API. A refusal from the backend is returned to the model as text, so it can see a blocked payment and stop.
-- `run(claim_id, thread_id)` fetches the instructions and the policy wording, builds the agent with `create_agent`, streams it, and posts each step to the backend. A run that raises posts an error step.
+- `run(claim_id, thread_id)` fetches the instructions and the policy wording, builds the agent with `create_agent`, streams it, and posts each step to the backend. When a run raises, the backend records the error as a step.
 - `run_agent`, `work_queue` and `get_queue` in the backend, which start runs in a background thread with a fresh thread id for each. `work_queue` takes the list of waiting claims when it starts and works each one once.
 - Putting a claim back in the queue (decision 7): after every run, and for every claim left in progress when the backend starts. The claim's `last_run_error` holds the reason, and starting a new run clears it.
 
@@ -121,20 +121,20 @@ Refusals come back as `409` with a `detail` that says why in plain English, such
 
 **Success criteria**
 
-- [ ] With a stub model that approves CLM-1001 for $420.00 and pays it, the claim ends `decided` and paid, with steps in order: read the claim, read the policy, read the customer, recorded the decision, paid, finished.
-- [ ] With a stub model that approves CLM-1012 for $1,500.00 and then tries to pay it, the claim ends `waiting_for_sign_off` with no payment, and a step shows the refusal.
-- [ ] With a stub model that refers a claim, it ends `decided` with no payment and its customer message saved.
-- [ ] A test checks that the system prompt the model receives holds the instructions and the policy wording, both as served by the API.
-- [ ] `run_agent` on a waiting claim returns `202` and the claim is `in_progress`; on any other status it returns `409`. (Tested with the run stubbed.)
-- [ ] `work_queue` runs the waiting claims one at a time in queue order, and `get_queue` shows it running with the number left. A second `work_queue` while it runs returns `409`. (Tested with a stub model.)
-- [ ] A run whose model raises puts the claim back to `waiting`, with an error step, `last_run_error` set and no decision.
-- [ ] A stub model that stops without recording a decision does the same.
-- [ ] A stub model that approves CLM-1001 for $420.00 and stops without paying puts it back to `waiting` with the decision cleared and no payment, and its steps are still there.
-- [ ] Running a claim again after a failed run works: `last_run_error` is cleared and the new run's steps follow the first run's.
-- [ ] Starting the backend with a claim left `in_progress` puts it back to `waiting` with an "Interrupted by a restart" step.
-- [ ] In `work_queue` with a stub model that always fails, each claim is tried once, the queue run finishes, and every claim is back to `waiting` with `last_run_error` set.
-- [ ] **Live, three claims:** after `npm run seed` and with `npm run dev` running, `curl -X POST localhost:8000/api/claims/CLM-1001/run`, then poll `get_claim` until it leaves `in_progress`. It has a decision, a reason of two or three sentences, a section that exists in the policy wording and a customer message, and `list_steps` shows each tool call. The same for CLM-1005 and CLM-1003. Any approval over $1,000 is `waiting_for_sign_off` with no payment.
-- [ ] `npm run check:python` passes with coverage at 80% or more.
+- [x] With a stub model that approves CLM-1001 for $420.00 and pays it, the claim ends `decided` and paid, with steps in order: read the claim, read the policy, read the customer, recorded the decision, paid, finished.
+- [x] With a stub model that approves CLM-1012 for $1,500.00 and then tries to pay it, the claim ends `waiting_for_sign_off` with no payment, and a step shows the refusal.
+- [x] With a stub model that refers a claim, it ends `decided` with no payment and its customer message saved.
+- [x] A test checks that the system prompt the model receives holds the instructions and the policy wording, both as served by the API.
+- [x] `run_agent` on a waiting claim returns `202` and the claim is `in_progress`; on any other status it returns `409`. (Tested with the run stubbed.)
+- [x] `work_queue` runs the waiting claims one at a time in queue order, and `get_queue` shows it running with the number left. A second `work_queue` while it runs returns `409`. (Tested with a stub model.)
+- [x] A run whose model raises puts the claim back to `waiting`, with an error step, `last_run_error` set and no decision.
+- [x] A stub model that stops without recording a decision does the same.
+- [x] A stub model that approves CLM-1001 for $420.00 and stops without paying puts it back to `waiting` with the decision cleared and no payment, and its steps are still there.
+- [x] Running a claim again after a failed run works: `last_run_error` is cleared and the new run's steps follow the first run's.
+- [x] Starting the backend with a claim left `in_progress` puts it back to `waiting` with an "Interrupted by a restart" step.
+- [x] In `work_queue` with a stub model that always fails, each claim is tried once, the queue run finishes, and every claim is back to `waiting` with `last_run_error` set.
+- [x] **Live, three claims:** after `npm run seed` and with `npm run dev` running, `curl -X POST localhost:8000/api/claims/CLM-1001/run`, then poll `get_claim` until it leaves `in_progress`. It has a decision, a reason of two or three sentences, a section that exists in the policy wording and a customer message, and `list_steps` shows each tool call. The same for CLM-1005 and CLM-1003. Any approval over $1,000 is `waiting_for_sign_off` with no payment.
+- [x] `npm run check:python` passes with coverage at 80% or more.
 
 ## Phase 4: The dashboard's pages
 

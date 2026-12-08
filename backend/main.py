@@ -2,10 +2,11 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 
-from backend import actions, db, store
+from backend import actions, db, runs, store
 from backend.models import (
     Claim,
     ClaimSummary,
@@ -14,6 +15,7 @@ from backend.models import (
     Handler,
     PaymentIn,
     Policy,
+    QueueState,
     SignOffIn,
     Step,
     StepIn,
@@ -24,10 +26,14 @@ from backend.seed import seed
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Seed the database on the first start."""
+    """Seed the database on the first start, and return unfinished claims."""
     if not db.is_seeded():
         seed()
+    runs.recover()
     yield
+
+
+INSTRUCTIONS = Path(__file__).parent / "instructions.md"
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
@@ -117,3 +123,30 @@ def list_steps(claim_id: str) -> list[Step]:
     """List the agent's steps on a claim, in order."""
     with db.connect() as conn:
         return actions.list_steps(conn, claim_id)
+
+
+@app.get("/api/agent/instructions", operation_id="get_instructions")
+def get_instructions() -> Text:
+    """Get the agent's instructions as markdown."""
+    return Text(text=INSTRUCTIONS.read_text(encoding="utf-8"))
+
+
+@app.post("/api/claims/{claim_id}/run", operation_id="run_agent", status_code=202)
+def run_agent(claim_id: str) -> Claim:
+    """Start the agent on a waiting claim."""
+    runs.run_claim(claim_id)
+    with db.connect() as conn:
+        return store.get_claim(conn, claim_id)
+
+
+@app.post("/api/queue/run", operation_id="work_queue", status_code=202)
+def work_queue() -> QueueState:
+    """Start working the waiting claims one at a time, in queue order."""
+    runs.start_queue()
+    return get_queue()
+
+
+@app.get("/api/queue", operation_id="get_queue")
+def get_queue() -> QueueState:
+    """Say whether the queue is being worked, and how many claims are left."""
+    return QueueState(running=runs.queue.running, remaining=runs.queue.remaining)

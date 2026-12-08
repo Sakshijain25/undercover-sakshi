@@ -1,36 +1,87 @@
 """The UnderCover Agent."""
 
+import json
 import os
+from typing import Any, Literal
 
 import httpx
 from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage, ToolCall, ToolMessage
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
-from pydantic import SecretStr
+from pydantic import BaseModel, Field, SecretStr
 
 load_dotenv(override=True)
 
 BACKEND_URL = "http://localhost:8000"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6-luna"
-SYSTEM_PROMPT = """You are the UnderCover Agent.
-Check that the backend is running, then say hello."""
+REFUSED = "Refused: "
 
 
 def backend() -> httpx.Client:
     """Return a client for the UnderCover backend."""
-    return httpx.Client(base_url=BACKEND_URL, timeout=10)
+    return httpx.Client(base_url=BACKEND_URL, timeout=30)
+
+
+def call(method: str, path: str, body: dict[str, Any] | None = None) -> str:
+    """Call the backend and return its answer, or why it refused."""
+    with backend() as client:
+        response = client.request(method, path, json=body)
+    if response.is_client_error:
+        return f"{REFUSED}{response.json()['detail']}"
+    response.raise_for_status()
+    return response.text
 
 
 @tool
-def check_backend() -> str:
-    """Check whether the UnderCover backend is running."""
-    with backend() as client:
-        response = client.get("/api/health")
-    response.raise_for_status()
-    return response.json()["status"]
+def get_claim(claim_id: str) -> str:
+    """Read a claim: the customer's story, the items claimed and the documents."""
+    return call("GET", f"/api/claims/{claim_id}")
+
+
+@tool
+def get_policy(policy_id: str) -> str:
+    """Read the policy named on a claim: its plan's limits, add-ons and trip."""
+    return call("GET", f"/api/policies/{policy_id}")
+
+
+@tool
+def get_customer(customer_id: str) -> str:
+    """Read the customer named on a claim, with their claim history."""
+    return call("GET", f"/api/customers/{customer_id}")
+
+
+class Decision(BaseModel):
+    claim_id: str = Field(description="The claim, such as CLM-1001.")
+    decision: Literal["approve", "decline", "refer"]
+    payout: float = Field(
+        description="What we pay in US dollars, or 0 when you decline or refer."
+    )
+    reason: str = Field(description="Why, in two or three sentences.")
+    policy_section: str = Field(
+        description='The section of the wording it rests on, such as "3. Trip Delay".'
+    )
+    customer_message: str = Field(
+        description="A short message to the customer with the result."
+    )
+
+
+@tool(args_schema=Decision)
+def record_decision(claim_id: str, **decision: Any) -> str:
+    """Record your decision on a claim. A claim takes one decision."""
+    return call("POST", f"/api/claims/{claim_id}/decision", decision)
+
+
+@tool
+def pay_claim(claim_id: str, amount: float) -> str:
+    """Pay an approved claim its approved payout."""
+    return call("POST", f"/api/claims/{claim_id}/payment", {"amount": amount})
+
+
+TOOLS = [get_claim, get_policy, get_customer, record_decision, pay_claim]
 
 
 def model() -> ChatOpenAI:
@@ -41,16 +92,83 @@ def model() -> ChatOpenAI:
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         reasoning_effort=None if name else "low",
+        timeout=120,
     )
+
+
+def money(amount: float) -> str:
+    """Format an amount in US dollars, such as $1,250.00."""
+    return f"${amount:,.2f}"
+
+
+def step_title(tool_call: ToolCall, refused: bool) -> str:
+    """Say in a few words what a tool call did."""
+    args = tool_call["args"]
+    match tool_call["name"]:
+        case "record_decision":
+            decision = f"{args['decision']}, {money(float(args['payout']))}"
+            return (
+                f"Decision refused: {decision}"
+                if refused
+                else f"Recorded decision: {decision}"
+            )
+        case "pay_claim":
+            amount = money(float(args["amount"]))
+            return f"Payment of {amount} refused" if refused else f"Paid {amount}"
+        case name:
+            what = f"{name.removeprefix('get_')} {next(iter(args.values()))}"
+            return f"Couldn't read {what}" if refused else f"Read {what}"
+
+
+def post_step(claim_id: str, run_id: str, kind: str, title: str, detail: str) -> None:
+    """Record one step of the run with the backend."""
+    call(
+        "POST",
+        f"/api/claims/{claim_id}/steps",
+        {"run_id": run_id, "kind": kind, "title": title, "detail": detail},
+    )
+
+
+def record(
+    claim_id: str, run_id: str, message: BaseMessage, calls: dict[str, ToolCall]
+) -> None:
+    """Record what one message from the run shows the agent doing."""
+    if isinstance(message, AIMessage):
+        calls.update({c["id"] or "": c for c in message.tool_calls})
+        if message.text:
+            title = "Note" if message.tool_calls else "Finished"
+            post_step(claim_id, run_id, "reply", title, message.text)
+    elif isinstance(message, ToolMessage):
+        tool_call = calls[message.tool_call_id]
+        if message.status == "error":
+            post_step(
+                claim_id, run_id, "refused", f"{tool_call['name']} failed", message.text
+            )
+        else:
+            refused = message.text.startswith(REFUSED)
+            kind = "refused" if refused else "action"
+            post_step(
+                claim_id, run_id, kind, step_title(tool_call, refused), message.text
+            )
 
 
 def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
-    """Run the agent on one claim and return its final reply."""
+    """Work one claim, recording each step with the backend; return its last reply."""
+    instructions = json.loads(call("GET", "/api/agent/instructions"))["text"]
+    wording = json.loads(call("GET", "/api/policy-wording"))["text"]
     agent = create_agent(
-        llm or model(), tools=[check_backend], system_prompt=SYSTEM_PROMPT
+        llm or model(), tools=TOOLS, system_prompt=f"{instructions}\n\n{wording}"
     )
-    result = agent.invoke(
-        {"messages": [{"role": "user", "content": f"Claim {claim_id}"}]},
+    calls: dict[str, ToolCall] = {}
+    reply = ""
+    for update in agent.stream(
+        {"messages": [{"role": "user", "content": f"Please work claim {claim_id}."}]},
         config={"configurable": {"thread_id": thread_id}},
-    )
-    return result["messages"][-1].text
+        stream_mode="updates",
+    ):
+        for value in update.values():
+            for message in value["messages"]:
+                record(claim_id, thread_id, message, calls)
+                if isinstance(message, AIMessage) and message.text:
+                    reply = message.text
+    return reply

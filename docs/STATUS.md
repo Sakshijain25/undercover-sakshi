@@ -1,6 +1,6 @@
 # Status
 
-The pilot is being built from `docs/PLAN.md`. Phases 1 and 2 of 6 are done.
+The pilot is being built from `docs/PLAN.md`. Phases 1 to 3 of 6 are done.
 
 ## What's built
 
@@ -8,7 +8,10 @@ The pilot is being built from `docs/PLAN.md`. Phases 1 and 2 of 6 are done.
   - Read operations: `list_claims`, `get_claim`, `get_policy`, `get_customer`, `list_handlers`, `get_policy_wording`, and `health`.
   - Write operations: `record_decision`, `pay_claim`, `sign_off_claim`, `record_step` and `list_steps`.
   - The sign-off rule lives in `pay_claim`: it pays only an approved claim, only its approved payout, only once, and never a payout over the $1,000 approval limit. A payout over the limit is paid by `sign_off_claim`, when a handler signs it off.
-- `agent/`: the skeleton's entry point `run(claim_id, thread_id)`, not yet working claims.
+  - Running the agent: `run_agent` starts it on a waiting claim and `work_queue` works the waiting claims one at a time; `get_queue` says how far it has got. Runs happen in a background thread in the backend.
+  - A run that ends with its claim still in progress (it failed, stopped without a decision, or approved without paying) puts the claim back to waiting, clears any unpaid decision and sets `last_run_error`. On startup the backend does the same for any claim left in progress, since a restart stops every run.
+  - The agent's instructions are `backend/instructions.md`, served by `get_instructions`.
+- `agent/`: the UnderCover Agent, `run(claim_id, thread_id)`, built with `create_agent`. Its five tools call the backend: `get_claim`, `get_policy`, `get_customer`, `record_decision` and `pay_claim`. Its instructions and the policy wording, both from the backend, are its system prompt. It posts each step to the backend as it goes.
 - `dashboard/`: the skeleton's page that shows whether the backend is up.
 - `e2e/`: one test of that page.
 
@@ -22,3 +25,5 @@ npm run dev
 ```
 
 `npm run seed` rebuilds the database with every claim waiting. `npm run check` runs every check.
+
+To run the agent on one claim: `curl -X POST localhost:8000/api/claims/CLM-1001/run`, then follow it with `curl localhost:8000/api/claims/CLM-1001/steps`. It uses `openai/gpt-6-luna` through OpenRouter, or the model in `MODEL_NAME`.
