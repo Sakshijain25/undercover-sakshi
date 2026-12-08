@@ -6,6 +6,7 @@ import type {
   Decision,
   Handler,
   Policy,
+  QueueState,
   Step,
 } from "./api";
 
@@ -207,5 +208,18 @@ export function claimRoutes(
     "GET /api/policies/POL-2001": () => POLICY,
     "GET /api/customers/CUS-3001": () => CUSTOMER,
     "GET /api/handlers": () => HANDLERS,
+  };
+}
+
+export const IDLE: QueueState = { running: false, remaining: 0 };
+
+/** The routes the queue page needs. */
+export function queueRoutes(
+  overrides: Record<string, Route> = {},
+): Record<string, Route> {
+  return {
+    "GET /api/claims": () => SUMMARIES,
+    "GET /api/queue": () => IDLE,
+    ...overrides,
   };
 }

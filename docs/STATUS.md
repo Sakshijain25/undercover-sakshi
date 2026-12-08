@@ -1,6 +1,6 @@
 # Status
 
-The pilot is being built from `docs/PLAN.md`. Phases 1 to 4 of 6 are done.
+The pilot is being built from `docs/PLAN.md`. Phases 1 to 5 of 6 are done.
 
 ## What's built
 
@@ -12,9 +12,9 @@ The pilot is being built from `docs/PLAN.md`. Phases 1 to 4 of 6 are done.
   - A run that ends with its claim still in progress (it failed, stopped without a decision, or approved without paying) puts the claim back to waiting, clears any unpaid decision and sets `last_run_error`. On startup the backend does the same for any claim left in progress, since a restart stops every run.
   - The agent's instructions are `backend/instructions.md`, served by `get_instructions`.
 - `agent/`: the UnderCover Agent, `run(claim_id, thread_id)`, built with `create_agent`. Its five tools call the backend: `get_claim`, `get_policy`, `get_customer`, `record_decision` and `pay_claim`. Its instructions and the policy wording, both from the backend, are its system prompt. It posts each step to the backend as it goes.
-- `dashboard/`: React with `react-router`, in the pastel brand of `docs/BRAND.md`, with light and dark mode. Read only for now:
-  - `/`: the queue, with a count for each status that filters the list
-  - `/claims/:claimId`: a claim in full, its policy and customer, the agent's decision and draft message to the customer, the payment and the agent's steps
+- `dashboard/`: React with `react-router`, in the pastel brand of `docs/BRAND.md`, with light and dark mode:
+  - `/`: the queue, with a count for each status that filters the list, and "Work the queue". It refreshes every two seconds while work is going on.
+  - `/claims/:claimId`: a claim in full, its policy and customer, the agent's decision, the draft message to the customer (with Copy; it's never sent), the payment, and the agent's steps run by run. "Run agent" starts the agent on a waiting claim, and the steps update every second while it works. A payout over $1,000 shows the sign-off panel: choose a handler, then "Sign off and pay".
   - `/instructions`: the agent's instructions
 - `e2e/`: one test, from the skeleton.
 

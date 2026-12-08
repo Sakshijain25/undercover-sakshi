@@ -559,3 +559,64 @@ td {
     opacity: 0.3;
   }
 }
+
+/* Actions */
+
+.hero-with-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.hero-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.hero-action .working {
+  margin: 0;
+}
+
+.claim-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.sign-off {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--peach) var(--tint), transparent);
+}
+
+.sign-off label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.sign-off-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+select {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  box-shadow: var(--shadow);
+}
+
+.sign-off .error {
+  margin: 12px 0 0;
+}

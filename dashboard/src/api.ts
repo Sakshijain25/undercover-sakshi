@@ -175,3 +175,8 @@ export const getCustomer = (id: string) =>
 export const listHandlers = () => request<Handler[]>("/handlers");
 export const getInstructions = () =>
   request<{ text: string }>("/agent/instructions");
+export const getQueue = () => request<QueueState>("/queue");
+export const workQueue = () => request<QueueState>("/queue/run", {});
+export const runAgent = (id: string) => request<Claim>(`/claims/${id}/run`, {});
+export const signOff = (id: string, handlerId: string) =>
+  request<Claim>(`/claims/${id}/sign-off`, { handler_id: handlerId });

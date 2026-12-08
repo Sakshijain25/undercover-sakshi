@@ -1,3 +1,4 @@
+import { type ReactNode, useState } from "react";
 import type { Claim, Decision } from "../api";
 import { money, time } from "../format";
 import { DecisionPill, Pill } from "./Pills";
@@ -25,17 +26,29 @@ export function DecisionCard({
 }
 
 export function MessageCard({ decision }: Readonly<{ decision: Decision }>) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard.writeText(decision.customer_message).then(() => {
+      setCopied(true);
+    });
+  };
   return (
     <section className="card" aria-labelledby="the-message">
       <h2 id="the-message">
         Draft message to the customer <Pill tone="lavender">Not sent</Pill>
       </h2>
       <p className="message">{decision.customer_message}</p>
+      <button type="button" className="button secondary" onClick={copy}>
+        {copied ? "Copied" : "Copy"}
+      </button>
     </section>
   );
 }
 
-export function PaymentCard({ claim }: Readonly<{ claim: Claim }>) {
+export function PaymentCard({
+  claim,
+  children,
+}: Readonly<{ claim: Claim; children?: ReactNode }>) {
   const { payment, sign_off: signOff } = claim;
   let body;
   if (payment) {
@@ -55,6 +68,7 @@ export function PaymentCard({ claim }: Readonly<{ claim: Claim }>) {
     <section className="card" aria-labelledby="the-payment">
       <h2 id="the-payment">Payment</h2>
       {body}
+      {children}
     </section>
   );
 }

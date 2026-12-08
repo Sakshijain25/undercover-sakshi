@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { SUMMARIES, mockApi } from "./testing";
+import { mockApi, queueRoutes } from "./testing";
 
 afterEach(() => {
   cleanup();
@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 it("opens on the queue, with a way to the instructions", async () => {
-  mockApi({ "GET /api/claims": () => SUMMARIES });
+  mockApi(queueRoutes());
   render(
     <MemoryRouter>
       <App />

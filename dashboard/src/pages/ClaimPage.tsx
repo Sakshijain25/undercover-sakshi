@@ -1,6 +1,14 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
-import { getClaim, getCustomer, getPolicy, listSteps } from "../api";
+import {
+  type Claim,
+  errorMessage,
+  getClaim,
+  getCustomer,
+  getPolicy,
+  listSteps,
+  runAgent,
+} from "../api";
 import {
   ClaimCard,
   CustomerCard,
@@ -8,9 +16,14 @@ import {
 } from "../components/ClaimDetails";
 import { DecisionCard, MessageCard, PaymentCard } from "../components/Outcome";
 import { Pill, StatusPill } from "../components/Pills";
+import { SignOffPanel } from "../components/SignOff";
 import { Steps } from "../components/Steps";
 import { label } from "../format";
 import { useLoad } from "../useLoad";
+
+function inProgress({ claim }: { claim: Claim }) {
+  return claim.status === "in_progress";
+}
 
 export function ClaimPage() {
   const { claimId = "" } = useParams();
@@ -23,15 +36,24 @@ export function ClaimPage() {
     ]);
     return { claim, policy, customer, steps };
   }, [claimId]);
-  const { data: loaded, error } = useLoad(load);
+  const { data: loaded, error, reload } = useLoad(load, inProgress);
+  const [actionError, setActionError] = useState<string>();
 
+  const start = () => {
+    setActionError(undefined);
+    runAgent(claimId).then(reload, (e: unknown) => {
+      setActionError(errorMessage(e));
+    });
+  };
+
+  const problem = actionError ?? error;
   if (!loaded) {
     return (
       <>
         <Link className="back" to="/">
           Back to the queue
         </Link>
-        {error && <p className="error">{error}</p>}
+        {problem && <p className="error">{problem}</p>}
       </>
     );
   }
@@ -50,12 +72,19 @@ export function ClaimPage() {
             {claim.customer_name}, {label(claim.claim_type)}
           </p>
         </div>
-        <span className="pills">
-          <StatusPill status={claim.status} />
-          {claim.last_run_error && <Pill tone="rose">Last run failed</Pill>}
-        </span>
+        <div className="claim-actions">
+          <span className="pills">
+            <StatusPill status={claim.status} />
+            {claim.last_run_error && <Pill tone="rose">Last run failed</Pill>}
+          </span>
+          {claim.status === "waiting" && (
+            <button type="button" className="button" onClick={start}>
+              Run agent
+            </button>
+          )}
+        </div>
       </header>
-      {error && <p className="error">{error}</p>}
+      {problem && <p className="error">{problem}</p>}
       {claim.last_run_error && (
         <p className="alert">
           The agent's last run didn't finish this claim: {claim.last_run_error}
@@ -71,7 +100,15 @@ export function ClaimPage() {
         <div className="column">
           <DecisionCard decision={claim.decision} />
           {claim.decision && <MessageCard decision={claim.decision} />}
-          <PaymentCard claim={claim} />
+          <PaymentCard claim={claim}>
+            {claim.status === "waiting_for_sign_off" && claim.decision && (
+              <SignOffPanel
+                claimId={claim.claim_id}
+                payout={claim.decision.payout}
+                onSignedOff={reload}
+              />
+            )}
+          </PaymentCard>
           <Steps steps={steps} working={claim.status === "in_progress"} />
         </div>
       </div>

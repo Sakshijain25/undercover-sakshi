@@ -171,10 +171,10 @@ Colors follow `docs/BRAND.md`: statuses use the first four pastels in order (Wai
 
 **Success criteria**
 
-- [ ] Vitest tests: Run agent posts to the run route; new steps appear as they're polled and polling stops once the claim leaves `in_progress`; Work the queue is disabled while the queue runs; Sign off and pay posts the chosen handler and shows the payment; a `409` from the backend is shown as a message on the page; a claim with `last_run_error` shows "Last run failed" on its row and the reason on its page; steps from two runs show as two groups.
-- [ ] With the Playwright MCP server and no model: after recording an approval of $1,500.00 on CLM-1012 and a refused payment with `curl`, its page shows Waiting for sign-off and the refused payment in the steps. Signing off as Dana Whitfield shows Decided and "Paid $1,500.00, signed off by Dana Whitfield", and the queue shows CLM-1012 as Decided.
-- [ ] Steps posted with `curl` to an in-progress claim appear on its open page within two seconds, without a reload.
-- [ ] `npm run check:ts` passes with coverage at 80% or more.
+- [x] Vitest tests: Run agent posts to the run route; new steps appear as they're polled and polling stops once the claim leaves `in_progress`; Work the queue is disabled while the queue runs; Sign off and pay posts the chosen handler and shows the payment; a `409` from the backend is shown as a message on the page; a claim with `last_run_error` shows "Last run failed" on its row and the reason on its page; steps from two runs show as two groups.
+- [x] With the Playwright MCP server and no model: after recording an approval of $1,500.00 on CLM-1012 and a refused payment with `curl`, its page shows Waiting for sign-off and the refused payment in the steps. Signing off as Dana Whitfield shows Decided and "Paid $1,500.00, signed off by Dana Whitfield", and the queue shows CLM-1012 as Decided.
+- [x] Steps posted with `curl` to an in-progress claim appear on its open page within two seconds, without a reload.
+- [x] `npm run check:ts` passes with coverage at 80% or more.
 
 ## Phase 6: End-to-end tests, a live run and handover
 
