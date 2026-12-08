@@ -150,12 +150,12 @@ Colors follow `docs/BRAND.md`: statuses use the first four pastels in order (Wai
 
 **Success criteria**
 
-- [ ] Vitest tests cover the three pages with mocked API calls: the queue's rows, counts and filters; the claim page's sections, including a decision, a draft message and a payment; the instructions page; and money shown as `$1,250.00`.
-- [ ] With the Playwright MCP server after `npm run seed`: `/` shows 25 claims, all Waiting, and the Waiting pill shows 25.
-- [ ] Clicking CLM-1001 opens its page with the story, 3 items totaling $420.00, the 4 documents, the Premium plan and the earlier claim CLM-0412.
-- [ ] `/instructions` shows the instructions and has no text field or edit button.
-- [ ] Screenshots in light and dark mode show the brand: a cream page (`#FBF8F4`) or the dark page (`#1E1B2E`), rounded cards with a soft shadow and no outlines, Instrument Sans text, JetBrains Mono for ids and amounts, pastel pills with Ink text, and no borders on one edge of a panel.
-- [ ] `npm run check:ts` passes with coverage at 80% or more.
+- [x] Vitest tests cover the three pages with mocked API calls: the queue's rows, counts and filters; the claim page's sections, including a decision, a draft message and a payment; the instructions page; and money shown as `$1,250.00`.
+- [x] With the Playwright MCP server after `npm run seed`: `/` shows 25 claims, all Waiting, and the Waiting pill shows 25.
+- [x] Clicking CLM-1001 opens its page with the story, 3 items totaling $420.00, the 4 documents, the Premium plan and the earlier claim CLM-0412.
+- [x] `/instructions` shows the instructions and has no text field or edit button.
+- [x] Screenshots in light and dark mode show the brand: a cream page (`#FBF8F4`) or the dark page (`#1E1B2E`), rounded cards with a soft shadow and no outlines, Instrument Sans text, JetBrains Mono for ids and amounts, pastel pills with Ink text, and no borders on one edge of a panel.
+- [x] `npm run check:ts` passes with coverage at 80% or more.
 
 ## Phase 5: Running the agent and signing off
 
