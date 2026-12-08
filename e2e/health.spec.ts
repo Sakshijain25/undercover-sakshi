@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-test("the dashboard shows the backend is up", async ({ page }) => {
+test("the backend is up and the dashboard opens on the queue", async ({
+  page,
+  request,
+}) => {
+  expect((await request.get("/api/health")).ok()).toBe(true);
   await page.goto("/");
-  await expect(page.getByText("Backend: up")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Claims queue" }),
+  ).toBeVisible();
 });

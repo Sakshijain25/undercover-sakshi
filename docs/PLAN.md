@@ -178,15 +178,15 @@ Colors follow `docs/BRAND.md`: statuses use the first four pastels in order (Wai
 
 ## Phase 6: End-to-end tests, a live run and handover
 
-**Builds:** Playwright tests, with a global setup that reseeds the database, for the queue, a claim's page, the instructions page, the steps timeline and the sign-off flow. The tests set up the agent's outcomes through the API and never start a run. The existing health test changes to fit the new home page. `docs/STATUS.md` says what's built, how to run it (`uv sync`, `npm install`, `npm run seed`, `npm run dev`) and the known limits.
+**Builds:** Playwright tests for the queue, a claim's page, the instructions page, the steps timeline and the sign-off flow. The tests set up the agent's outcomes through the API and never start a run. They run on a backend and dashboard of their own (ports 8001 and 5174) with a database seeded fresh for each run, so they never touch the dev database. The existing health test changes to fit the new home page. `docs/STATUS.md` says what's built, how to run it (`uv sync`, `npm install`, `npm run seed`, `npm run dev`) and the known limits.
 
 **Success criteria**
 
-- [ ] `npm run e2e` passes, covering the queue, a claim, the instructions, the steps timeline and sign-off.
-- [ ] **Live, two claims, with the Playwright MCP server** after `npm run seed` and with `npm run dev` running: Run agent on CLM-1013 shows it In progress with steps appearing one by one, and ends with a decision, a reason, a policy section and a draft message. The same on CLM-1016; if the agent approves it over $1,000, the payment waits until a handler signs off on the dashboard, and then it's Decided and paid.
-- [ ] `npm run seed` afterwards, so the queue starts fresh.
-- [ ] `docs/STATUS.md` is up to date.
-- [ ] `npm run check` passes, and its results are reported.
+- [x] `npm run e2e` passes, covering the queue, a claim, the instructions, the steps timeline and sign-off.
+- [x] **Live, two claims, with the Playwright MCP server** after `npm run seed` and with `npm run dev` running: Run agent on CLM-1013 shows it In progress with steps appearing one by one, and ends with a decision, a reason, a policy section and a draft message. The same on CLM-1016; if the agent approves it over $1,000, the payment waits until a handler signs off on the dashboard, and then it's Decided and paid.
+- [x] `npm run seed` afterwards, so the queue starts fresh.
+- [x] `docs/STATUS.md` is up to date.
+- [x] `npm run check` passes, and its results are reported.
 
 Working the whole queue live is left to you: it runs the model on every waiting claim, and the tests already cover it with a stub model.
 

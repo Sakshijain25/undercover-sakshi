@@ -33,7 +33,6 @@ def seed() -> dict[str, int]:
         ),
     ]
     with db.connect() as conn:
-        conn.execute("PRAGMA journal_mode = WAL")
         for table in db.TABLES:
             conn.execute(f"DROP TABLE IF EXISTS {table}")
         conn.executescript(db.SCHEMA)
