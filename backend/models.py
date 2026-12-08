@@ -1,8 +1,8 @@
 """The shapes of what the API takes and returns."""
 
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 Status = Literal["waiting", "in_progress", "waiting_for_sign_off", "decided"]
 DecisionKind = Literal["approve", "decline", "refer"]
@@ -155,3 +155,43 @@ class Handler(BaseModel):
 
 class Text(BaseModel):
     text: str
+
+
+NonEmpty = Annotated[str, Field(min_length=1)]
+Amount = Annotated[float, Field(ge=0)]
+
+
+class DecisionIn(BaseModel):
+    decision: DecisionKind
+    payout: Amount
+    reason: NonEmpty
+    policy_section: NonEmpty
+    customer_message: NonEmpty
+
+    @model_validator(mode="after")
+    def only_approvals_pay(self) -> Self:
+        """Check that a declined or referred claim pays nothing."""
+        if self.decision != "approve" and self.payout != 0:
+            raise ValueError("A declined or referred claim has a payout of 0")
+        return self
+
+
+class PaymentIn(BaseModel):
+    amount: Amount
+
+
+class SignOffIn(BaseModel):
+    handler_id: str
+
+
+class StepIn(BaseModel):
+    run_id: str
+    kind: StepKind
+    title: str
+    detail: str
+
+
+class Step(StepIn):
+    step_id: int
+    claim_id: str
+    created_at: str

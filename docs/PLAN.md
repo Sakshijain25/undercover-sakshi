@@ -97,15 +97,15 @@ Refusals come back as `409` with a `detail` that says why in plain English, such
 
 **Success criteria**
 
-- [ ] Recording `approve`, $420.00 on CLM-1001 leaves it `in_progress`; `pay_claim` with 420.00 returns `200`, the claim is `decided` and `get_claim` shows the payment.
-- [ ] Recording `approve`, $1,500.00 on CLM-1012 makes it `waiting_for_sign_off`. `pay_claim` with 1500.00 returns `409` with the sign-off message, and no payment exists.
-- [ ] The ways around the block are refused with `409` and no payment: paying 999.00 on CLM-1012 (not the approved payout), paying twice, and paying a declined or referred claim.
-- [ ] `sign_off_claim` on CLM-1012 with `HND-01` makes it `decided`, records a payment of $1,500.00 and a sign-off by Dana Whitfield. Signing off again returns `409`; an unknown handler returns `404`.
-- [ ] Recording `decline` or `refer` makes the claim `decided`. Either with a payout other than 0, or an unknown decision such as `maybe`, returns `422`. A second decision on the same claim returns `409`.
-- [ ] `get_claim` returns the decision's reason, policy section and customer message.
-- [ ] Steps posted with `record_step` come back from `list_steps` in the order they were posted.
-- [ ] Each of the above is a pytest test, and the same calls made with `curl` against `npm run dev` give the same responses.
-- [ ] `npm run check:python` passes with coverage at 80% or more.
+- [x] Recording `approve`, $420.00 on CLM-1001 leaves it `in_progress`; `pay_claim` with 420.00 returns `200`, the claim is `decided` and `get_claim` shows the payment.
+- [x] Recording `approve`, $1,500.00 on CLM-1012 makes it `waiting_for_sign_off`. `pay_claim` with 1500.00 returns `409` with the sign-off message, and no payment exists.
+- [x] The ways around the block are refused with `409` and no payment: paying 999.00 on CLM-1012 (not the approved payout), paying twice, and paying a declined or referred claim.
+- [x] `sign_off_claim` on CLM-1012 with `HND-01` makes it `decided`, records a payment of $1,500.00 and a sign-off by Dana Whitfield. Signing off again returns `409`; an unknown handler returns `404`.
+- [x] Recording `decline` or `refer` makes the claim `decided`. Either with a payout other than 0, or an unknown decision such as `maybe`, returns `422`. A second decision on the same claim returns `409`.
+- [x] `get_claim` returns the decision's reason, policy section and customer message.
+- [x] Steps posted with `record_step` come back from `list_steps` in the order they were posted.
+- [x] Each of the above is a pytest test, and the same calls made with `curl` against `npm run dev` give the same responses.
+- [x] `npm run check:python` passes with coverage at 80% or more.
 
 ## Phase 3: The UnderCover Agent
 

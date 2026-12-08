@@ -5,8 +5,20 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from backend import db, store
-from backend.models import Claim, ClaimSummary, Customer, Handler, Policy, Text
+from backend import actions, db, store
+from backend.models import (
+    Claim,
+    ClaimSummary,
+    Customer,
+    DecisionIn,
+    Handler,
+    PaymentIn,
+    Policy,
+    SignOffIn,
+    Step,
+    StepIn,
+    Text,
+)
 from backend.seed import seed
 
 
@@ -67,3 +79,41 @@ def get_policy_wording() -> Text:
     """Get the policy wording as markdown."""
     with db.connect() as conn:
         return Text(text=store.record(conn, "document", "policy_wording"))
+
+
+@app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
+def record_decision(claim_id: str, decision: DecisionIn) -> Claim:
+    """Record the decision on a claim: approve, decline or refer, with its payout."""
+    with db.connect() as conn:
+        actions.record_decision(conn, claim_id, decision)
+        return store.get_claim(conn, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")
+def pay_claim(claim_id: str, payment: PaymentIn) -> Claim:
+    """Pay an approved claim its payout; payouts over the limit need a sign-off."""
+    with db.connect() as conn:
+        actions.pay_claim(conn, claim_id, payment.amount)
+        return store.get_claim(conn, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
+def sign_off_claim(claim_id: str, sign_off: SignOffIn) -> Claim:
+    """Sign off a payout over the approval limit as a handler, and pay it."""
+    with db.connect() as conn:
+        actions.sign_off_claim(conn, claim_id, sign_off.handler_id)
+        return store.get_claim(conn, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/steps", operation_id="record_step")
+def record_step(claim_id: str, step: StepIn) -> Step:
+    """Add one of the agent's steps on a claim."""
+    with db.connect() as conn:
+        return actions.add_step(conn, claim_id, step)
+
+
+@app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
+def list_steps(claim_id: str) -> list[Step]:
+    """List the agent's steps on a claim, in order."""
+    with db.connect() as conn:
+        return actions.list_steps(conn, claim_id)
