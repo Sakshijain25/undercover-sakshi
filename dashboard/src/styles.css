@@ -257,6 +257,7 @@ pre {
   --tone: var(--mint);
 }
 
+.status-needs_handler,
 .tone-rose {
   --tone: var(--rose);
 }

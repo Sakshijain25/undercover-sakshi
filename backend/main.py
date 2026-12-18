@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
-from backend import actions, db, runs, store
+from backend import actions, db, queue_runs, runs, store
 from backend.models import (
     Claim,
     ClaimRun,
@@ -15,9 +15,11 @@ from backend.models import (
     DecisionIn,
     DocumentName,
     Handler,
+    Instructions,
     Outcome,
     PaymentIn,
     Policy,
+    QueueRunIn,
     QueueState,
     RunEnd,
     RunStart,
@@ -26,7 +28,9 @@ from backend.models import (
     SignOffIn,
     Step,
     StepIn,
+    SummaryIn,
     Text,
+    TodosIn,
 )
 from backend.seed import seed
 
@@ -40,7 +44,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-INSTRUCTIONS = Path(__file__).parent / "instructions" / "claim.md"
+INSTRUCTIONS = Path(__file__).parent / "instructions"
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
@@ -146,10 +150,18 @@ def list_steps(claim_id: str) -> list[Step]:
         return actions.list_steps(conn, claim_id)
 
 
+def instructions(name: str) -> Instructions:
+    """Read one set of the agent's instructions; its title is its first heading."""
+    text = (INSTRUCTIONS / f"{name}.md").read_text(encoding="utf-8")
+    return Instructions(
+        name=name, title=text.splitlines()[0].removeprefix("# "), text=text
+    )
+
+
 @app.get("/api/agent/instructions", operation_id="get_instructions")
-def get_instructions() -> Text:
-    """Get the agent's instructions as markdown."""
-    return Text(text=INSTRUCTIONS.read_text(encoding="utf-8"))
+def get_instructions() -> list[Instructions]:
+    """Get the agent's instructions for running the queue and for working a claim."""
+    return [instructions("queue"), instructions("claim")]
 
 
 @app.post("/api/claims/{claim_id}/run", operation_id="run_agent", status_code=202)
@@ -175,13 +187,38 @@ def end_claim_run(claim_id: str, run_id: str, end: RunEnd) -> Outcome:
 
 
 @app.post("/api/queue/run", operation_id="work_queue", status_code=202)
-def work_queue() -> QueueState:
-    """Start working the waiting claims one at a time, in queue order."""
-    runs.start_queue()
+def work_queue(queue_run: QueueRunIn) -> QueueState:
+    """Start the agent working the queue, up to a limit on the number of claims."""
+    runs.start_queue(queue_run.limit)
     return get_queue()
 
 
 @app.get("/api/queue", operation_id="get_queue")
 def get_queue() -> QueueState:
-    """Say whether the queue is being worked, and how many claims are left."""
-    return QueueState(running=runs.queue.running, remaining=runs.queue.remaining)
+    """Say whether the queue is being worked, with the latest run and its to-do list."""
+    with db.connect() as conn:
+        return queue_runs.state(conn)
+
+
+@app.put("/api/queue/runs/{queue_run_id}/todos", operation_id="write_todos")
+def write_todos(queue_run_id: str, todos: TodosIn) -> QueueState:
+    """Replace the to-do list of a queue run that's going."""
+    with db.connect() as conn:
+        queue_runs.write_todos(conn, queue_run_id, todos.todos)
+        return queue_runs.state(conn)
+
+
+@app.post("/api/queue/runs/{queue_run_id}/finish", operation_id="finish_queue_run")
+def finish_queue_run(queue_run_id: str, summary: SummaryIn) -> QueueState:
+    """Finish a queue run with a summary, unless it has missed a waiting claim."""
+    with db.connect() as conn:
+        queue_runs.finish(conn, queue_run_id, summary.summary)
+        return queue_runs.state(conn)
+
+
+@app.post("/api/queue/runs/{queue_run_id}/end", operation_id="end_queue_run")
+def end_queue_run(queue_run_id: str, end: RunEnd) -> QueueState:
+    """Stop a queue run that ended without finishing, with its error if it had one."""
+    with db.connect() as conn:
+        queue_runs.end(conn, queue_run_id, end.error)
+        return queue_runs.state(conn)

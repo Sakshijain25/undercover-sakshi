@@ -12,7 +12,7 @@ from agent.tests.stub import (
     looping,
     script,
 )
-from backend import db, runs
+from backend import db, queue_runs, runs
 from backend.main import app
 
 client = TestClient(app)
@@ -64,7 +64,9 @@ def test_a_claim_that_fails_twice_is_left_for_a_handler(monkeypatch):
 def test_a_handler_can_run_a_claim_left_for_them(monkeypatch):
     with db.connect() as conn:
         conn.execute("UPDATE claims SET status = 'needs_handler', failed_runs = 2")
-    assert start("CLM-1001", "queue-1").status_code == 409
+        conn.execute("UPDATE claims SET status = 'waiting' WHERE claim_id = 'CLM-1002'")
+        queue_run_id = queue_runs.create(conn, 5)
+    assert start("CLM-1001", queue_run_id).status_code == 409
     outcome = work("CLM-1001", script(*APPROVE_AND_PAY), monkeypatch)
     assert outcome == "CLM-1001: approved, paid $420.00"
 

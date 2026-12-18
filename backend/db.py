@@ -17,6 +17,8 @@ TABLES = [
     "payments",
     "sign_offs",
     "steps",
+    "queue_runs",
+    "queue_run_claims",
 ]
 
 SCHEMA = """
@@ -69,6 +71,20 @@ CREATE TABLE steps (
     title TEXT NOT NULL,
     detail TEXT NOT NULL,
     created_at TEXT NOT NULL
+);
+CREATE TABLE queue_runs (
+    queue_run_id TEXT PRIMARY KEY,
+    claim_limit INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    todos TEXT NOT NULL,
+    summary TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT
+);
+CREATE TABLE queue_run_claims (
+    queue_run_id TEXT NOT NULL REFERENCES queue_runs,
+    claim_id TEXT NOT NULL REFERENCES claims,
+    PRIMARY KEY (queue_run_id, claim_id)
 );
 """
 

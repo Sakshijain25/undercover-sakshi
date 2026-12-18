@@ -8,12 +8,14 @@ class StubModel(GenericFakeChatModel):
     """A chat model that gives scripted replies in place of a real model."""
 
     prompts: list[str] = []
+    conversations: list[list[str]] = []
 
     def bind_tools(self, tools, **kwargs):
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         self.prompts.append(messages[0].text)
+        self.conversations.append([m.text for m in messages])
         return super()._generate(messages, stop, run_manager, **kwargs)
 
 

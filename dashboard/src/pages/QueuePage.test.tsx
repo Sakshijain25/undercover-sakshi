@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
-import { SUMMARIES, mockApi, queueRoutes, reply } from "../testing";
+import { RUN, SUMMARIES, mockApi, queueRoutes, reply } from "../testing";
 import { QueuePage } from "./QueuePage";
 
 afterEach(() => {
@@ -84,19 +84,29 @@ it("says when the backend isn't answering", async () => {
 
 it("works the queue", async () => {
   let running = false;
+  const posted: string[] = [];
+  const state = () => ({
+    running,
+    waiting: 2,
+    run: running ? { ...RUN, limit: 2, todos: [] } : null,
+  });
   const calls = mockApi(
     queueRoutes({
-      "POST /api/queue/run": () => {
+      "POST /api/queue/run": (init) => {
+        posted.push(typeof init?.body === "string" ? init.body : "");
         running = true;
-        return { running, remaining: 2 };
+        return state();
       },
-      "GET /api/queue": () => ({ running, remaining: running ? 2 : 0 }),
+      "GET /api/queue": state,
     }),
   );
   renderQueue();
   const button = await screen.findByRole("button", { name: "Work the queue" });
   fireEvent.click(button);
-  expect(await screen.findByText("Working the queue, 2 left")).toBeDefined();
+  expect(
+    await screen.findByText("Working the queue, 0 of 2 claims started"),
+  ).toBeDefined();
+  expect(posted).toEqual(['{"limit":2}']);
   expect(calls).toContain("POST /api/queue/run");
   expect(button.hasAttribute("disabled")).toBe(true);
 });
@@ -144,11 +154,15 @@ it("keeps up to date while the queue is worked, then stops checking", async () =
           ? SUMMARIES
           : SUMMARIES.map((c) => ({ ...c, status: "decided" }));
       },
-      "GET /api/queue": () => ({ running: reads === 1, remaining: 2 }),
+      "GET /api/queue": () => ({
+        running: reads === 1,
+        waiting: 2,
+        run: { ...RUN, claims_worked: 1, limit: 2 },
+      }),
     }),
   );
   renderQueue();
-  await screen.findByText("Working the queue, 2 left");
+  await screen.findByText("Working the queue, 1 of 2 claims started");
   await act(() => vi.advanceTimersByTimeAsync(2000));
   expect(
     await screen.findByRole("button", { name: "Decided 3" }),

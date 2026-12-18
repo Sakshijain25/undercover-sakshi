@@ -4,27 +4,18 @@ import sqlite3
 import threading
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from fastapi import HTTPException
 
 from agent import main as agent
-from backend import db
+from agent import queue_agent
+from backend import db, queue_runs
 from backend.actions import add_step, money
 from backend.models import StepIn
 from backend.store import claim_row
 
 MAX_FAILED_RUNS = 2
 DONE = {"decline": "declined", "refer": "referred"}
-
-
-@dataclass
-class Queue:
-    running: bool = False
-    remaining: int = 0
-
-
-queue = Queue()
 queue_lock = threading.Lock()
 
 
@@ -36,6 +27,8 @@ def in_background(target: Callable[..., object], *args: object) -> None:
 def start(conn: sqlite3.Connection, claim_id: str, queue_run_id: str) -> str:
     """Move a claim to in progress for a new run, and return the run's id."""
     claim_row(conn, claim_id)
+    if queue_run_id:
+        queue_runs.admit(conn, queue_run_id, claim_id)
     run_id = str(uuid.uuid4())
     started = conn.execute(
         "UPDATE claims"
@@ -128,44 +121,17 @@ def run_claim(claim_id: str) -> None:
     in_background(agent.work, claim_id, run_id)
 
 
-def work_queue(claim_ids: list[str]) -> None:
-    """Work each claim once, in order, skipping any that's no longer waiting."""
-    try:
-        for claim_id in claim_ids:
-            with db.connect() as conn:
-                waiting = claim_row(conn, claim_id)["status"] == "waiting"
-                run_id = start(conn, claim_id, "") if waiting else ""
-            if run_id:
-                agent.work(claim_id, run_id)
-            queue.remaining -= 1
-    finally:
-        queue.running = False
-        queue.remaining = 0
-
-
-def start_queue() -> None:
-    """Start working the waiting claims, unless the queue is already being worked."""
-    with queue_lock:
-        if queue.running:
-            raise HTTPException(409, "The queue is already being worked")
-        with db.connect() as conn:
-            claim_ids = [
-                row["claim_id"]
-                for row in conn.execute(
-                    "SELECT claim_id FROM claims WHERE status = 'waiting'"
-                    " ORDER BY position"
-                )
-            ]
-        if not claim_ids:
-            raise HTTPException(409, "No claims are waiting")
-        queue.running = True
-        queue.remaining = len(claim_ids)
-    in_background(work_queue, claim_ids)
+def start_queue(limit: int) -> None:
+    """Start the queue agent on a run of up to `limit` claims."""
+    with queue_lock, db.connect() as conn:
+        queue_run_id = queue_runs.create(conn, limit)
+    in_background(queue_agent.run_queue, queue_run_id)
 
 
 def recover() -> None:
     """Return claims left in progress to the queue, since a restart stops every run."""
     with db.connect() as conn:
+        queue_runs.recover(conn)
         rows = conn.execute(
             "SELECT claim_id, run_id FROM claims WHERE status = 'in_progress'"
         ).fetchall()

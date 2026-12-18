@@ -228,6 +228,46 @@ class Outcome(BaseModel):
     outcome: str
 
 
+TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
+QueueRunStatus = Literal["running", "finished", "stopped"]
+
+
+class Todo(BaseModel):
+    content: NonEmpty
+    claim_id: str = Field(description='The claim it\'s about, or "".')
+    status: TodoStatus
+
+
+class TodosIn(BaseModel):
+    todos: list[Todo]
+
+
+class QueueRunIn(BaseModel):
+    limit: Annotated[int, Field(ge=1, description="The most claims the run works.")]
+
+
+class SummaryIn(BaseModel):
+    summary: NonEmpty
+
+
+class QueueRun(BaseModel):
+    queue_run_id: str
+    status: QueueRunStatus
+    limit: int
+    claims_worked: int
+    todos: list[Todo]
+    summary: str | None
+    started_at: str
+    finished_at: str | None
+
+
 class QueueState(BaseModel):
     running: bool
-    remaining: int
+    waiting: int
+    run: QueueRun | None
+
+
+class Instructions(BaseModel):
+    name: str
+    title: str
+    text: str

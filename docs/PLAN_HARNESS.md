@@ -87,6 +87,7 @@ Every operation keeps an `operation_id`, a one-line docstring and no optional in
 | `get_queue` | `GET /api/queue` | 3 | The current or last queue run: running, limit, claims started, to-do list, summary, and the number waiting |
 | `write_todos` | `PUT /api/queue/runs/{run_id}/todos` | 3 | Replaces the run's to-do list |
 | `finish_queue_run` | `POST /api/queue/runs/{run_id}/finish` | 3 | Records the summary and ends the run, unless the missed-claim check refuses |
+| `end_queue_run` | `POST /api/queue/runs/{run_id}/end` | 3 | Stops a run the queue agent left without finishing, with its error if it raised |
 
 `get_policy_wording` stays for the dashboard and tests; the agent no longer uses it. Claims gain `failed_runs`, and the new tables are `documents` (by section) and `queue_runs`.
 
@@ -144,23 +145,23 @@ Every operation keeps an `operation_id`, a one-line docstring and no optional in
 **Builds:**
 
 - The `queue_runs` table (id, limit, started, finished, status, to-do list, summary), `work_queue` with `limit` (a whole number of 1 or more; `409` if a run is going or nothing is waiting), `get_queue`, `write_todos` and `finish_queue_run` with the missed-claim check. `start_claim_run` enforces the run's cap. On startup a queue run left `running` is marked interrupted.
-- The queue agent in `agent/queue.py`: `run_queue(queue_run_id)` with four tools, `list_waiting_claims`, `write_todos`, `work_claim` and `finish_run`, plus `ModelRetryMiddleware` and a model-call cap of ten plus five per claim in the limit. If it stops without a summary, or raises, the run ends as "Stopped without a summary" or with the error, and no claim is left in progress.
+- The queue agent in `agent/queue_agent.py`: `run_queue(queue_run_id)` with four tools, `list_waiting_claims`, `write_todos`, `work_claim` and `finish_run`, plus `ModelRetryMiddleware` and a model-call cap of ten plus five per claim in the limit. If it stops without a summary, or raises, the run ends as "Stopped without a summary" or with the error, and no claim is left in progress.
 - `backend/instructions/queue.md`, and `get_instructions` returning both sets.
 
 **Why this approach:** the queue agent only plans and dispatches, so its tools are few and its context holds one line per claim. Everything the brief promises (the cap, retries, no claim missed) is already a backend rule, so a confused queue agent can waste a call but can't break one.
 
 **Success criteria**
 
-- [ ] With stub models, a queue run with `limit` 3 works three claims and the other 22 stay `waiting`; the queue agent's attempt to start a fourth claim is refused with "This run's limit of 3 claims is reached".
-- [ ] The run's to-do list is stored at each `write_todos`: `get_queue` shows it as the stub left it, items with `to_do`, `in_progress`, `done` and `left_for_handler`.
-- [ ] A run of 3 where the second claim's model raises: the first and third claims are decided, and the run finishes with a summary.
-- [ ] A run where a claim fails once: the queue agent's `finish_run` is refused, naming that claim; it works the claim again, the claim is decided, and the run finishes.
-- [ ] A run where a claim fails twice: it ends `needs_handler`, the item is `left_for_handler`, and the run finishes.
-- [ ] A run of `limit` 5 whose queue agent works only three claims and calls `finish_run` is refused with the waiting claims named; a run that reached its cap may finish with claims still waiting.
-- [ ] A test checks each claim agent starts fresh: the first prompt for the second claim holds no message from the first.
-- [ ] `work_queue` with `limit` 0 returns `422`; a second `work_queue` while one runs returns `409`; `run_agent` on one claim still works.
-- [ ] `curl -s localhost:8000/api/agent/instructions` returns two sets, "Running the queue" and "Working a claim", and `grep -rn "evals" backend/instructions` finds nothing.
-- [ ] `npm run check:python` passes with coverage at 80% or more.
+- [x] With stub models, a queue run with `limit` 3 works three claims and the other 22 stay `waiting`; the queue agent's attempt to start a fourth claim is refused with "This run's limit of 3 claims is reached".
+- [x] The run's to-do list is stored at each `write_todos`: `get_queue` shows it as the stub left it, items with `to_do`, `in_progress`, `done` and `left_for_handler`.
+- [x] A run of 3 where the second claim's model raises: the first and third claims are decided, and the run finishes with a summary.
+- [x] A run where a claim fails once: the queue agent's `finish_run` is refused, naming that claim; it works the claim again, the claim is decided, and the run finishes.
+- [x] A run where a claim fails twice: it ends `needs_handler`, the item is `left_for_handler`, and the run finishes.
+- [x] A run of `limit` 5 whose queue agent works only three claims and calls `finish_run` is refused with the waiting claims named; a run that reached its cap may finish with claims still waiting.
+- [x] A test checks each claim agent starts fresh: the first prompt for the second claim holds no message from the first.
+- [x] `work_queue` with `limit` 0 returns `422`; a second `work_queue` while one runs returns `409`; `run_agent` on one claim still works.
+- [x] `curl -s localhost:8000/api/agent/instructions` returns two sets, "Running the queue" and "Working a claim", and `grep -rn "evals" backend/instructions` finds nothing.
+- [x] `npm run check:python` passes with coverage at 80% or more.
 
 ## Phase 4: The dashboard
 

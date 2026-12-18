@@ -208,6 +208,12 @@ def record(
             post_step(claim_id, run_id, kind, title, message.text)
 
 
+def instructions(name: str) -> str:
+    """Fetch one set of the agent's instructions: "queue" or "claim"."""
+    sets = json.loads(call("GET", "/api/agent/instructions"))
+    return next(s["text"] for s in sets if s["name"] == name)
+
+
 def contents() -> str:
     """List the sections of the policy wording and the claims manual."""
     lines = []
@@ -221,11 +227,10 @@ def contents() -> str:
 
 def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     """Work one claim, recording each step with the backend; return its last reply."""
-    instructions = json.loads(call("GET", "/api/agent/instructions"))["text"]
     agent = create_agent(
         llm or model(),
         tools=TOOLS,
-        system_prompt=f"{instructions}\n\n{contents()}",
+        system_prompt=f"{instructions('claim')}\n\n{contents()}",
         middleware=middleware(CLAIM_MODEL_CALLS),
     )
     calls: dict[str, ToolCall] = {}

@@ -8,14 +8,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("shows the agent's instructions, read only", async () => {
+it("shows both sets of the agent's instructions, read only", async () => {
   mockApi({
-    "GET /api/agent/instructions": () => ({
-      text: "# The UnderCover Agent\n\nDecide.",
-    }),
+    "GET /api/agent/instructions": () => [
+      {
+        name: "queue",
+        title: "Running the queue",
+        text: "# Running the queue",
+      },
+      { name: "claim", title: "Working a claim", text: "# Working a claim" },
+    ],
   });
   render(<InstructionsPage />);
-  expect(await screen.findByText(/# The UnderCover Agent/)).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { name: "Running the queue" }),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("heading", { name: "Working a claim" }),
+  ).toBeDefined();
+  expect(screen.getByText("# Working a claim")).toBeDefined();
   expect(screen.getByText("Read only")).toBeDefined();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();

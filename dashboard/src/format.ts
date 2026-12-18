@@ -18,6 +18,7 @@ export const STATUSES: Status[] = [
   "in_progress",
   "waiting_for_sign_off",
   "decided",
+  "needs_handler",
 ];
 
 export const STATUS_LABELS: Record<Status, string> = {
@@ -25,6 +26,7 @@ export const STATUS_LABELS: Record<Status, string> = {
   in_progress: "In progress",
   waiting_for_sign_off: "Waiting for sign-off",
   decided: "Decided",
+  needs_handler: "Left for a handler",
 };
 
 export const DECISION_LABELS: Record<DecisionKind, string> = {

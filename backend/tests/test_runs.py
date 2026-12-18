@@ -161,64 +161,6 @@ def test_a_restart_returns_claims_left_in_progress():
     assert (last["title"], last["run_id"]) == ("Interrupted by a restart", run_id)
 
 
-def test_work_queue_works_each_waiting_claim_once_in_order(at_once, monkeypatch):
-    seen = []
-
-    def run(claim_id, run_id):
-        seen.append((claim_id, client.get("/api/queue").json()))
-        decline(claim_id)
-
-    monkeypatch.setattr(agent, "run", run)
-    decline("CLM-1003")
-    assert client.post("/api/queue/run").status_code == 202
-    assert [c for c, _ in seen] == [f"CLM-{n}" for n in range(1001, 1026) if n != 1003]
-    assert seen[0][1] == {"running": True, "remaining": 24}
-    assert seen[-1][1] == {"running": True, "remaining": 1}
-    assert client.get("/api/queue").json() == {"running": False, "remaining": 0}
-
-
-def test_work_queue_skips_a_claim_taken_meanwhile(held, monkeypatch):
-    worked = []
-
-    def run(claim_id, run_id):
-        worked.append(claim_id)
-        decline(claim_id)
-
-    monkeypatch.setattr(agent, "run", run)
-    client.post("/api/queue/run")
-    decline("CLM-1002")
-    target, args = held[0]
-    target(*args)
-    assert len(worked) == 24
-    assert "CLM-1002" not in worked
-
-
-def test_work_queue_with_a_model_that_always_fails(at_once, monkeypatch):
-    tries = []
-    monkeypatch.setattr(agent, "model", lambda: tries.append(1) or failing())
-    client.post("/api/queue/run")
-    assert len(tries) == 25
-    claims = client.get("/api/claims").json()
-    assert {c["status"] for c in claims} == {"waiting"}
-    assert all(c["last_run_error"] for c in claims)
-    assert client.get("/api/queue").json() == {"running": False, "remaining": 0}
-
-
-def test_one_queue_run_at_a_time(monkeypatch):
-    monkeypatch.setattr(runs.queue, "running", True)
-    response = client.post("/api/queue/run")
-    assert response.status_code == 409
-    assert response.json() == {"detail": "The queue is already being worked"}
-
-
-def test_the_queue_needs_waiting_claims(held):
-    with db.connect() as conn:
-        conn.execute("UPDATE claims SET status = 'decided'")
-    response = client.post("/api/queue/run")
-    assert response.status_code == 409
-    assert response.json() == {"detail": "No claims are waiting"}
-
-
 def test_in_background_runs_in_a_thread():
     done = threading.Event()
     runs.in_background(done.set)

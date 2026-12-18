@@ -6,6 +6,7 @@ import type {
   Decision,
   Handler,
   Policy,
+  QueueRun,
   QueueState,
   Step,
 } from "./api";
@@ -48,6 +49,7 @@ export const SUMMARIES: ClaimSummary[] = [
     decision: null,
     payout: null,
     last_run_error: null,
+    failed_runs: 0,
   },
   {
     claim_id: "CLM-1002",
@@ -60,6 +62,7 @@ export const SUMMARIES: ClaimSummary[] = [
     decision: "decline",
     payout: 0,
     last_run_error: null,
+    failed_runs: 0,
   },
   {
     claim_id: "CLM-1003",
@@ -72,6 +75,7 @@ export const SUMMARIES: ClaimSummary[] = [
     decision: null,
     payout: null,
     last_run_error: "The agent stopped without recording a decision.",
+    failed_runs: 1,
   },
 ];
 
@@ -105,6 +109,7 @@ export const CLAIM: Claim = {
   amount_claimed: 420,
   status: "waiting",
   last_run_error: null,
+  failed_runs: 0,
   decision: null,
   payment: null,
   sign_off: null,
@@ -211,7 +216,18 @@ export function claimRoutes(
   };
 }
 
-export const IDLE: QueueState = { running: false, remaining: 0 };
+export const RUN: QueueRun = {
+  queue_run_id: "run-1",
+  status: "running",
+  limit: 5,
+  claims_worked: 0,
+  todos: [],
+  summary: null,
+  started_at: "2026-12-18T09:00:00+00:00",
+  finished_at: null,
+};
+
+export const IDLE: QueueState = { running: false, waiting: 2, run: null };
 
 /** The routes the queue page needs. */
 export function queueRoutes(

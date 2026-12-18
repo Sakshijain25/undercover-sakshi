@@ -55,7 +55,7 @@ def test_refers_a_claim(api):
 def test_the_prompt_holds_the_instructions_and_the_contents(api):
     model = script("Nothing to do.")
     main.run("CLM-1001", "run-1", model)
-    instructions = api.get("/api/agent/instructions").json()["text"]
+    instructions = api.get("/api/agent/instructions").json()[1]["text"]
     assert instructions.startswith("# Working a claim")
     [prompt] = model.prompts
     assert prompt.startswith(instructions)

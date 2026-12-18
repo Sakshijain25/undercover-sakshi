@@ -31,12 +31,14 @@ export function QueuePage() {
 
   const claims = data?.claims ?? [];
   const running = data?.queue.running ?? false;
+  const run = data?.queue.run;
+  const waiting = claims.filter((c) => c.status === "waiting").length;
   const shown = claims.filter((c) => !filter || c.status === filter);
   const problem = actionError ?? error;
 
   const startQueue = () => {
     setActionError(undefined);
-    workQueue().then(reload, (e: unknown) => {
+    workQueue(waiting).then(reload, (e: unknown) => {
       setActionError(errorMessage(e));
     });
   };
@@ -52,14 +54,15 @@ export function QueuePage() {
           <button
             type="button"
             className="button"
-            disabled={running || !claims.some((c) => c.status === "waiting")}
+            disabled={running || waiting === 0}
             onClick={startQueue}
           >
             Work the queue
           </button>
-          {running && (
+          {running && run && (
             <p className="working" role="status">
-              Working the queue, {data?.queue.remaining} left
+              Working the queue, {run.claims_worked} of {run.limit} claims
+              started
             </p>
           )}
         </div>

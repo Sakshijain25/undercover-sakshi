@@ -1,7 +1,12 @@
 export type Status =
-  "waiting" | "in_progress" | "waiting_for_sign_off" | "decided";
+  | "waiting"
+  | "in_progress"
+  | "waiting_for_sign_off"
+  | "decided"
+  | "needs_handler";
 export type DecisionKind = "approve" | "decline" | "refer";
-export type StepKind = "action" | "refused" | "reply" | "error";
+export type StepKind = "action" | "read" | "refused" | "reply" | "error";
+export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
 
 export interface ClaimSummary {
   claim_id: string;
@@ -14,6 +19,7 @@ export interface ClaimSummary {
   decision: DecisionKind | null;
   payout: number | null;
   last_run_error: string | null;
+  failed_runs: number;
 }
 
 export interface Item {
@@ -64,6 +70,7 @@ export interface Claim {
   amount_claimed: number;
   status: Status;
   last_run_error: string | null;
+  failed_runs: number;
   decision: Decision | null;
   payment: Payment | null;
   sign_off: SignOff | null;
@@ -130,9 +137,33 @@ export interface Step {
   created_at: string;
 }
 
+export interface Todo {
+  content: string;
+  claim_id: string;
+  status: TodoStatus;
+}
+
+export interface QueueRun {
+  queue_run_id: string;
+  status: "running" | "finished" | "stopped";
+  limit: number;
+  claims_worked: number;
+  todos: Todo[];
+  summary: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
 export interface QueueState {
   running: boolean;
-  remaining: number;
+  waiting: number;
+  run: QueueRun | null;
+}
+
+export interface Instructions {
+  name: string;
+  title: string;
+  text: string;
 }
 
 export class ApiError extends Error {}
@@ -174,9 +205,10 @@ export const getCustomer = (id: string) =>
   request<Customer>(`/customers/${id}`);
 export const listHandlers = () => request<Handler[]>("/handlers");
 export const getInstructions = () =>
-  request<{ text: string }>("/agent/instructions");
+  request<Instructions[]>("/agent/instructions");
 export const getQueue = () => request<QueueState>("/queue");
-export const workQueue = () => request<QueueState>("/queue/run", {});
+export const workQueue = (limit: number) =>
+  request<QueueState>("/queue/run", { limit });
 export const runAgent = (id: string) => request<Claim>(`/claims/${id}/run`, {});
 export const signOff = (id: string, handlerId: string) =>
   request<Claim>(`/claims/${id}/sign-off`, { handler_id: handlerId });
