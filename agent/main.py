@@ -17,8 +17,9 @@ load_dotenv(override=True)
 
 BACKEND_URL = "http://localhost:8000"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "openai/gpt-6-luna"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 REFUSED = "Refused: "
+DOCUMENTS = {"policy-wording": "policy wording", "claims-manual": "claims manual"}
 
 
 def backend() -> httpx.Client:
@@ -54,6 +55,15 @@ def get_customer(customer_id: str) -> str:
     return call("GET", f"/api/customers/{customer_id}")
 
 
+@tool
+def read_section(
+    document: Literal["policy-wording", "claims-manual"], number: int
+) -> str:
+    """Read one numbered section of the policy wording or the claims manual."""
+    answer = call("GET", f"/api/documents/{document}/sections/{number}")
+    return answer if answer.startswith(REFUSED) else json.loads(answer)["text"]
+
+
 class Decision(BaseModel):
     claim_id: str = Field(description="The claim, such as CLM-1001.")
     decision: Literal["approve", "decline", "refer"]
@@ -81,11 +91,11 @@ def pay_claim(claim_id: str, amount: float) -> str:
     return call("POST", f"/api/claims/{claim_id}/payment", {"amount": amount})
 
 
-TOOLS = [get_claim, get_policy, get_customer, record_decision, pay_claim]
+TOOLS = [get_claim, get_policy, get_customer, read_section, record_decision, pay_claim]
 
 
 def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
+    """Return the model named in MODEL_NAME, or DeepSeek V4.1 Flash by default."""
     name = os.getenv("MODEL_NAME")
     return ChatOpenAI(
         model=name or DEFAULT_MODEL,
@@ -101,10 +111,15 @@ def money(amount: float) -> str:
     return f"${amount:,.2f}"
 
 
-def step_title(tool_call: ToolCall, refused: bool) -> str:
+def step_title(tool_call: ToolCall, refused: bool, text: str) -> str:
     """Say in a few words what a tool call did."""
     args = tool_call["args"]
     match tool_call["name"]:
+        case "read_section":
+            document = DOCUMENTS[args["document"]]
+            if refused:
+                return f"Couldn't read {document} section {args['number']}"
+            return f"Read {document} {text.splitlines()[0].lstrip('# ')}"
         case "record_decision":
             decision = f"{args['decision']}, {money(float(args['payout']))}"
             return (
@@ -146,18 +161,32 @@ def record(
             )
         else:
             refused = message.text.startswith(REFUSED)
-            kind = "refused" if refused else "action"
-            post_step(
-                claim_id, run_id, kind, step_title(tool_call, refused), message.text
-            )
+            if refused:
+                kind = "refused"
+            elif tool_call["name"] == "read_section":
+                kind = "read"
+            else:
+                kind = "action"
+            title = step_title(tool_call, refused, message.text)
+            post_step(claim_id, run_id, kind, title, message.text)
+
+
+def contents() -> str:
+    """List the sections of the policy wording and the claims manual."""
+    lines = []
+    for document, name in DOCUMENTS.items():
+        sections = json.loads(call("GET", f"/api/documents/{document}/sections"))
+        lines += [f"## Contents of the {name} (`{document}`)", ""]
+        lines += [f"{s['number']}. {s['title']}" for s in sections]
+        lines.append("")
+    return "\n".join(lines).strip()
 
 
 def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     """Work one claim, recording each step with the backend; return its last reply."""
     instructions = json.loads(call("GET", "/api/agent/instructions"))["text"]
-    wording = json.loads(call("GET", "/api/policy-wording"))["text"]
     agent = create_agent(
-        llm or model(), tools=TOOLS, system_prompt=f"{instructions}\n\n{wording}"
+        llm or model(), tools=TOOLS, system_prompt=f"{instructions}\n\n{contents()}"
     )
     calls: dict[str, ToolCall] = {}
     reply = ""

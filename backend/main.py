@@ -12,10 +12,13 @@ from backend.models import (
     ClaimSummary,
     Customer,
     DecisionIn,
+    DocumentName,
     Handler,
     PaymentIn,
     Policy,
     QueueState,
+    Section,
+    SectionHeading,
     SignOffIn,
     Step,
     StepIn,
@@ -33,7 +36,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-INSTRUCTIONS = Path(__file__).parent / "instructions.md"
+INSTRUCTIONS = Path(__file__).parent / "instructions" / "claim.md"
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
@@ -85,6 +88,20 @@ def get_policy_wording() -> Text:
     """Get the policy wording as markdown."""
     with db.connect() as conn:
         return Text(text=store.record(conn, "document", "policy_wording"))
+
+
+@app.get("/api/documents/{document}/sections", operation_id="list_sections")
+def list_sections(document: DocumentName) -> list[SectionHeading]:
+    """List the numbered sections of the policy wording or the claims manual."""
+    with db.connect() as conn:
+        return store.list_sections(conn, document)
+
+
+@app.get("/api/documents/{document}/sections/{number}", operation_id="read_section")
+def read_section(document: DocumentName, number: int) -> Section:
+    """Read one numbered section of the policy wording or the claims manual."""
+    with db.connect() as conn:
+        return store.read_section(conn, document, number)
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")

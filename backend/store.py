@@ -6,7 +6,15 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from backend.models import Claim, ClaimSummary, Customer, Handler, Policy
+from backend.models import (
+    Claim,
+    ClaimSummary,
+    Customer,
+    Handler,
+    Policy,
+    Section,
+    SectionHeading,
+)
 
 LABELS = {"policy": "Policy", "customer": "Customer", "handler": "Handler"}
 
@@ -110,6 +118,26 @@ def list_handlers(conn: sqlite3.Connection) -> list[Handler]:
         "SELECT data FROM records WHERE kind = 'handler' ORDER BY key"
     ).fetchall()
     return [Handler.model_validate_json(row["data"]) for row in rows]
+
+
+def list_sections(conn: sqlite3.Connection, document: str) -> list[SectionHeading]:
+    """Return a document's contents: its numbered sections."""
+    rows = conn.execute(
+        "SELECT document, number, title FROM sections WHERE document = ?"
+        " ORDER BY number",
+        (document,),
+    ).fetchall()
+    return [SectionHeading.model_validate(dict(row)) for row in rows]
+
+
+def read_section(conn: sqlite3.Connection, document: str, number: int) -> Section:
+    """Return one section of a document, or answer 404."""
+    row = conn.execute(
+        "SELECT * FROM sections WHERE document = ? AND number = ?", (document, number)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, f"Section {number} of {document} not found")
+    return Section.model_validate(dict(row))
 
 
 def approval_limit(conn: sqlite3.Connection) -> float:

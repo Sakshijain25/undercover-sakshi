@@ -9,7 +9,15 @@ from pathlib import Path
 
 DEFAULT_PATH = Path(__file__).parent / "undercover.db"
 
-TABLES = ["claims", "records", "decisions", "payments", "sign_offs", "steps"]
+TABLES = [
+    "claims",
+    "records",
+    "sections",
+    "decisions",
+    "payments",
+    "sign_offs",
+    "steps",
+]
 
 SCHEMA = """
 CREATE TABLE claims (
@@ -25,6 +33,13 @@ CREATE TABLE records (
     key TEXT NOT NULL,
     data TEXT NOT NULL,
     PRIMARY KEY (kind, key)
+);
+CREATE TABLE sections (
+    document TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (document, number)
 );
 CREATE TABLE decisions (
     claim_id TEXT PRIMARY KEY REFERENCES claims,

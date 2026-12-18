@@ -1,16 +1,17 @@
 # Status
 
-The claims pilot from `docs/PLAN.md` is built: all six phases are done.
+The claims pilot from `docs/PLAN.md` is built: all six phases are done. The agent's harness from `docs/PLAN_HARNESS.md` is in progress: Phase 1 is done.
 
 ## What's built
 
-- `backend/`: FastAPI on SQLite. The database is `backend/undercover.db` (or the file in `UNDERCOVER_DB`), seeded from `data/` on the first start and by `npm run seed`. It never reads `data/evals/`, the claims manual or `data/security/`.
+- `backend/`: FastAPI on SQLite. The database is `backend/undercover.db` (or the file in `UNDERCOVER_DB`), seeded from `data/` on the first start and by `npm run seed`. It never reads `data/evals/` or `data/security/`.
   - Read operations: `list_claims`, `get_claim`, `get_policy`, `get_customer`, `list_handlers`, `get_policy_wording`, `get_instructions`, `list_steps`, `get_queue` and `health`.
   - Write operations: `record_decision`, `pay_claim`, `sign_off_claim` and `record_step`.
   - The sign-off rule lives in `pay_claim`: it pays only an approved claim, only its approved payout, only once, and never a payout over the $1,000 approval limit. A payout over the limit is paid by `sign_off_claim`, when a handler signs it off.
   - Running the agent: `run_agent` starts it on a waiting claim and `work_queue` works the waiting claims one at a time, each once. Runs happen in a background thread in the backend.
   - A run that ends with its claim still in progress (it failed, stopped without a decision, or approved without paying) puts the claim back to waiting, clears any unpaid decision and sets `last_run_error`. On startup the backend does the same for any claim left in progress, since a restart stops every run. Failed runs aren't retried automatically: a handler runs the claim again, or the next "Work the queue" picks it up.
-- `agent/`: the UnderCover Agent, `run(claim_id, thread_id)`, built with `create_agent` on OpenRouter (`openai/gpt-6-luna` with low reasoning effort, or the model in `MODEL_NAME`). Its five tools call the backend: `get_claim`, `get_policy`, `get_customer`, `record_decision` and `pay_claim`. Its system prompt is its instructions, `backend/instructions.md`, and the policy wording, both fetched from the backend. It posts each step to the backend as it goes.
+- `agent/`: the UnderCover Agent, `run(claim_id, thread_id)`, built with `create_agent` on OpenRouter (`deepseek/deepseek-v4.1-flash` with low reasoning effort, or the model in `MODEL_NAME`). Its six tools call the backend: `get_claim`, `get_policy`, `get_customer`, `read_section`, `record_decision` and `pay_claim`. Its system prompt is its instructions, `backend/instructions/claim.md`, and the contents of the policy wording and the claims manual, all fetched from the backend; it reads the sections it needs with `read_section`, each one a step of kind `read`. It posts each step to the backend as it goes.
+- The policy wording and the claims manual are seeded by numbered section; `list_sections` and `read_section` serve them.
 - `dashboard/`: React with `react-router`, in the pastel brand of `docs/BRAND.md`, with light and dark mode:
   - `/`: the queue, with a count for each status that filters the list, and "Work the queue". It refreshes every two seconds while work is going on.
   - `/claims/:claimId`: a claim in full, its policy and customer, the agent's decision, the draft message to the customer (with Copy; it's never sent), the payment, and the agent's steps run by run. "Run agent" starts the agent on a waiting claim, and the steps update every second while it works. A payout over $1,000 shows the sign-off panel: choose a handler, then "Sign off and pay".
@@ -28,11 +29,10 @@ npm run dev
 
 Then open http://localhost:5173. `npm run seed` rebuilds the database with every claim waiting. `npm run check` runs every check.
 
-Each agent run calls the model in `MODEL_NAME`, or GPT-6 Luna, with `OPENROUTER_API_KEY` from `.env`. "Work the queue" runs it on every waiting claim.
+Each agent run calls the model in `MODEL_NAME`, or DeepSeek V4.1 Flash, with `OPENROUTER_API_KEY` from `.env`. "Work the queue" runs it on every waiting claim.
 
 ## Known limits
 
 - Runs live in the backend's process, so restarting the backend, including `npm run dev` reloading after a change to `backend/`, stops them. Their claims go back to waiting.
 - Sign-off picks a handler by name, since the pilot has no sign-in.
-- The agent decides from the policy wording alone, without the claims manual.
 - Nothing scores the agent against the handlers' decisions in `data/evals/` yet.

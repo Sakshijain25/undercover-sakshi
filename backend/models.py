@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field, model_validator
 
 Status = Literal["waiting", "in_progress", "waiting_for_sign_off", "decided"]
 DecisionKind = Literal["approve", "decline", "refer"]
-StepKind = Literal["action", "refused", "reply", "error"]
+StepKind = Literal["action", "read", "refused", "reply", "error"]
+DocumentName = Literal["policy-wording", "claims-manual"]
 
 
 class Item(BaseModel):
@@ -154,6 +155,16 @@ class Handler(BaseModel):
 
 
 class Text(BaseModel):
+    text: str
+
+
+class SectionHeading(BaseModel):
+    document: DocumentName
+    number: int
+    title: str
+
+
+class Section(SectionHeading):
     text: str
 
 

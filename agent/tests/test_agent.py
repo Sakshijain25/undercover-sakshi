@@ -52,13 +52,36 @@ def test_refers_a_claim(api):
     assert claim["decision"]["customer_message"].startswith("Dear Maya")
 
 
-def test_the_prompt_holds_the_instructions_and_the_wording(api):
+def test_the_prompt_holds_the_instructions_and_the_contents(api):
     model = script("Nothing to do.")
     main.run("CLM-1001", "run-1", model)
     instructions = api.get("/api/agent/instructions").json()["text"]
-    wording = api.get("/api/policy-wording").json()["text"]
-    assert instructions.startswith("# The UnderCover Agent")
-    assert model.prompts == [f"{instructions}\n\n{wording}"]
+    assert instructions.startswith("# Working a claim")
+    [prompt] = model.prompts
+    assert prompt.startswith(instructions)
+    assert "## Contents of the policy wording (`policy-wording`)" in prompt
+    assert "3. Trip Delay" in prompt
+    assert "## Contents of the claims manual (`claims-manual`)" in prompt
+    assert "9. Repeat claims" in prompt
+    assert "We pay when your carrier delays you" not in prompt
+    assert "third claim within any 12 month period" not in prompt
+
+
+def test_reads_the_sections_it_needs(api):
+    model = script(
+        ("read_section", {"document": "claims-manual", "number": 9}),
+        ("read_section", {"document": "policy-wording", "number": 3}),
+        ("read_section", {"document": "claims-manual", "number": 99}),
+        "Read them.",
+    )
+    main.run("CLM-1001", "run-1", model)
+    read = [(s["kind"], s["title"]) for s in steps(api, "CLM-1001")][:3]
+    assert read == [
+        ("read", "Read claims manual 9. Repeat claims"),
+        ("read", "Read policy wording 3. Trip Delay"),
+        ("refused", "Couldn't read claims manual section 99"),
+    ]
+    assert steps(api, "CLM-1001")[0]["detail"].startswith("## 9. Repeat claims")
 
 
 def test_a_refused_read_is_a_refused_step(api):
@@ -100,6 +123,8 @@ def test_a_malformed_tool_call_is_a_refused_step(api):
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
-    assert main.model().model_name == "openai/gpt-6-luna"
+    default = main.model()
+    assert default.model_name == "deepseek/deepseek-v4.1-flash"
+    assert default.reasoning_effort == "low"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert main.model().model_name == "openrouter/free"

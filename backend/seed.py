@@ -1,6 +1,7 @@
 """Rebuild the database from UnderCover's business data in data/."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,22 @@ DATA = Path(__file__).parent.parent / "data"
 def load(name: str) -> Any:
     """Read one JSON file from data/."""
     return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+DOCUMENTS = {
+    "policy-wording": "policy_wording.md",
+    "claims-manual": "claims_manual.md",
+}
+
+
+def sections(text: str) -> list[tuple[int, str, str]]:
+    """Split a document at its numbered headings; the text before them is 0."""
+    parts = re.split(r"^(?=## )", text, flags=re.MULTILINE)
+    found = [(0, parts[0].splitlines()[0].removeprefix("# "), parts[0].strip())]
+    for part in parts[1:]:
+        number, title = part.splitlines()[0].removeprefix("## ").split(". ", 1)
+        found.append((int(number), title, part.strip()))
+    return found
 
 
 def seed() -> dict[str, int]:
@@ -51,6 +68,14 @@ def seed() -> dict[str, int]:
         conn.executemany(
             "INSERT INTO records (kind, key, data) VALUES (?, ?, ?)",
             [(kind, key, json.dumps(data)) for kind, key, data in records],
+        )
+        conn.executemany(
+            "INSERT INTO sections (document, number, title, text) VALUES (?, ?, ?, ?)",
+            [
+                (document, *section)
+                for document, name in DOCUMENTS.items()
+                for section in sections((DATA / name).read_text(encoding="utf-8"))
+            ],
         )
     kinds = [kind for kind, _, _ in records]
     return {

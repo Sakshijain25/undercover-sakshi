@@ -38,4 +38,3 @@ def test_the_code_never_reads_the_answer_key():
             if "tests" not in source.parts:
                 text = source.read_text(encoding="utf-8")
                 assert "evals" not in text, source
-                assert "claims_manual" not in text, source
