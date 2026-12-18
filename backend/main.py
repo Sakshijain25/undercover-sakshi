@@ -9,14 +9,18 @@ from fastapi import FastAPI
 from backend import actions, db, runs, store
 from backend.models import (
     Claim,
+    ClaimRun,
     ClaimSummary,
     Customer,
     DecisionIn,
     DocumentName,
     Handler,
+    Outcome,
     PaymentIn,
     Policy,
     QueueState,
+    RunEnd,
+    RunStart,
     Section,
     SectionHeading,
     SignOffIn,
@@ -154,6 +158,20 @@ def run_agent(claim_id: str) -> Claim:
     runs.run_claim(claim_id)
     with db.connect() as conn:
         return store.get_claim(conn, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/runs", operation_id="start_claim_run")
+def start_claim_run(claim_id: str, run: RunStart) -> ClaimRun:
+    """Start a new run of the agent on a claim, and return the run's id."""
+    with db.connect() as conn:
+        return ClaimRun(run_id=runs.start(conn, claim_id, run.queue_run_id))
+
+
+@app.post("/api/claims/{claim_id}/runs/{run_id}/end", operation_id="end_claim_run")
+def end_claim_run(claim_id: str, run_id: str, end: RunEnd) -> Outcome:
+    """End a run on a claim, put the claim right if it failed, and say the outcome."""
+    with db.connect() as conn:
+        return Outcome(outcome=runs.end(conn, claim_id, run_id, end.error))
 
 
 @app.post("/api/queue/run", operation_id="work_queue", status_code=202)

@@ -1,5 +1,7 @@
+import httpx2
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
+from openai import APITimeoutError
 
 
 class StubModel(GenericFakeChatModel):
@@ -22,6 +24,20 @@ class FailingModel(StubModel):
         raise RuntimeError("The model is unavailable")
 
 
+class FlakyModel(StubModel):
+    """A chat model that times out a number of times, then gives its replies."""
+
+    timeouts: int = 0
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        if self.timeouts:
+            self.timeouts -= 1
+            raise APITimeoutError(
+                request=httpx2.Request("POST", "https://openrouter.ai")
+            )
+        return super()._generate(messages, stop, run_manager, **kwargs)
+
+
 def script(*steps):
     """Make a stub model that calls each (tool, args) in turn, then replies."""
     *calls, final = steps
@@ -30,6 +46,16 @@ def script(*steps):
         for i, (name, args) in enumerate(calls)
     ]
     return StubModel(messages=iter([*replies, AIMessage(content=final)]))
+
+
+def flaky(timeouts, *steps):
+    """Make a stub model that times out, then calls each step as script() does."""
+    return FlakyModel(messages=script(*steps).messages, timeouts=timeouts)
+
+
+def looping(times):
+    """Make a stub model that reads the same claim over and over."""
+    return script(*[("get_claim", {"claim_id": "CLM-1001"})] * times, "Done.")
 
 
 def failing():

@@ -1,4 +1,4 @@
-"""Running the agent on claims in the background, and putting unfinished claims back."""
+"""Starting and ending the agent's runs on claims, and putting failed claims right."""
 
 import sqlite3
 import threading
@@ -10,9 +10,12 @@ from fastapi import HTTPException
 
 from agent import main as agent
 from backend import db
-from backend.actions import add_step
+from backend.actions import add_step, money
 from backend.models import StepIn
 from backend.store import claim_row
+
+MAX_FAILED_RUNS = 2
+DONE = {"decline": "declined", "refer": "referred"}
 
 
 @dataclass
@@ -25,45 +28,87 @@ queue = Queue()
 queue_lock = threading.Lock()
 
 
-def in_background(target: Callable[..., None], *args: object) -> None:
+def in_background(target: Callable[..., object], *args: object) -> None:
     """Run a function in a thread of its own."""
     threading.Thread(target=target, args=args, daemon=True).start()
 
 
-def start(claim_id: str) -> str | None:
-    """Move a waiting claim to in progress for a new run, and return the run's id."""
+def start(conn: sqlite3.Connection, claim_id: str, queue_run_id: str) -> str:
+    """Move a claim to in progress for a new run, and return the run's id."""
+    claim_row(conn, claim_id)
     run_id = str(uuid.uuid4())
-    with db.connect() as conn:
-        started = conn.execute(
-            "UPDATE claims"
-            " SET status = 'in_progress', run_id = ?, last_run_error = NULL"
-            " WHERE claim_id = ? AND status = 'waiting'",
-            (run_id, claim_id),
-        ).rowcount
-    return run_id if started else None
+    started = conn.execute(
+        "UPDATE claims"
+        " SET status = 'in_progress', run_id = ?, last_run_error = NULL"
+        " WHERE claim_id = ? AND (status = 'waiting' OR status = ?)",
+        (run_id, claim_id, "waiting" if queue_run_id else "needs_handler"),
+    ).rowcount
+    if not started:
+        raise HTTPException(409, f"Claim {claim_id} isn't waiting")
+    return run_id
 
 
-def put_back(
-    conn: sqlite3.Connection, claim_id: str, run_id: str, title: str, reason: str
+def step(
+    conn: sqlite3.Connection, claim_id: str, run_id: str, title: str, why: str
 ) -> None:
-    """Return an unfinished claim to the queue, clearing any unpaid decision."""
-    conn.execute("DELETE FROM decisions WHERE claim_id = ?", (claim_id,))
-    conn.execute(
-        "UPDATE claims SET status = 'waiting', last_run_error = ? WHERE claim_id = ?",
-        (reason, claim_id),
-    )
+    """Add an error step to a claim's run."""
     add_step(
-        conn,
-        claim_id,
-        StepIn(run_id=run_id, kind="error", title=title, detail=reason),
+        conn, claim_id, StepIn(run_id=run_id, kind="error", title=title, detail=why)
     )
 
 
-def finish(claim_id: str, run_id: str, error: str | None) -> None:
-    """Put the claim back in the queue if the run left it in progress."""
-    with db.connect() as conn:
-        if claim_row(conn, claim_id)["status"] != "in_progress":
-            return
+def fail(conn: sqlite3.Connection, row: sqlite3.Row, reason: str) -> None:
+    """Put a claim whose run failed back in the queue, or leave it for a handler."""
+    failed_runs = row["failed_runs"] + 1
+    status = "needs_handler" if failed_runs >= MAX_FAILED_RUNS else "waiting"
+    conn.execute(
+        "UPDATE claims SET status = ?, failed_runs = ?, last_run_error = ?"
+        " WHERE claim_id = ?",
+        (status, failed_runs, reason, row["claim_id"]),
+    )
+    title = (
+        "Run failed, left for a handler"
+        if status == "needs_handler"
+        else "Run failed, returned to the queue"
+    )
+    step(conn, row["claim_id"], row["run_id"], title, reason)
+
+
+def outcome(conn: sqlite3.Connection, claim_id: str) -> str:
+    """Say in one line where a claim stands after a run."""
+    row = claim_row(conn, claim_id)
+    decision = conn.execute(
+        "SELECT decision, payout, policy_section FROM decisions WHERE claim_id = ?",
+        (claim_id,),
+    ).fetchone()
+    match row["status"], decision and decision["decision"]:
+        case "waiting", _:
+            what = (
+                f"failed ({row['last_run_error']}), back in the queue"
+                f" after {row['failed_runs']} of {MAX_FAILED_RUNS} tries"
+            )
+        case "needs_handler", _:
+            what = f"failed ({row['last_run_error']}), left for a handler"
+        case "waiting_for_sign_off", _:
+            what = (
+                f"approved {money(decision['payout'])},"
+                " waiting for a handler's sign-off"
+            )
+        case "decided", "approve":
+            what = f"approved, paid {money(decision['payout'])}"
+        case "decided", kind:
+            what = f"{DONE[kind]} ({decision['policy_section']})"
+        case _:
+            what = "in progress"
+    return f"{claim_id}: {what}"
+
+
+def end(conn: sqlite3.Connection, claim_id: str, run_id: str, error: str) -> str:
+    """End a claim's run; if it left the claim unfinished, the run failed."""
+    row = claim_row(conn, claim_id)
+    if row["run_id"] != run_id:
+        raise HTTPException(409, f"Run {run_id} isn't claim {claim_id}'s current run")
+    if row["status"] == "in_progress":
         decided = conn.execute(
             "SELECT 1 FROM decisions WHERE claim_id = ?", (claim_id,)
         ).fetchone()
@@ -72,36 +117,26 @@ def finish(claim_id: str, run_id: str, error: str | None) -> None:
             if decided
             else "The agent stopped without recording a decision."
         )
-        put_back(conn, claim_id, run_id, "Run failed, returned to the queue", reason)
-
-
-def work(claim_id: str, run_id: str) -> None:
-    """Run the agent on a claim, then check it didn't leave the claim unfinished."""
-    error = None
-    try:
-        agent.run(claim_id, run_id)
-    except Exception as exc:  # any failure must still return the claim to the queue
-        error = f"{type(exc).__name__}: {exc}"
-    finish(claim_id, run_id, error)
+        fail(conn, row, reason)
+    return outcome(conn, claim_id)
 
 
 def run_claim(claim_id: str) -> None:
-    """Start the agent on a waiting claim."""
+    """Start the agent on one claim that's waiting or left for a handler."""
     with db.connect() as conn:
-        claim_row(conn, claim_id)
-    run_id = start(claim_id)
-    if run_id is None:
-        raise HTTPException(409, f"Claim {claim_id} isn't waiting")
-    in_background(work, claim_id, run_id)
+        run_id = start(conn, claim_id, "")
+    in_background(agent.work, claim_id, run_id)
 
 
 def work_queue(claim_ids: list[str]) -> None:
     """Work each claim once, in order, skipping any that's no longer waiting."""
     try:
         for claim_id in claim_ids:
-            run_id = start(claim_id)
+            with db.connect() as conn:
+                waiting = claim_row(conn, claim_id)["status"] == "waiting"
+                run_id = start(conn, claim_id, "") if waiting else ""
             if run_id:
-                work(claim_id, run_id)
+                agent.work(claim_id, run_id)
             queue.remaining -= 1
     finally:
         queue.running = False
@@ -135,7 +170,12 @@ def recover() -> None:
             "SELECT claim_id, run_id FROM claims WHERE status = 'in_progress'"
         ).fetchall()
         for row in rows:
-            put_back(
+            conn.execute(
+                "UPDATE claims SET status = 'waiting', last_run_error = ?"
+                " WHERE claim_id = ?",
+                ("Interrupted by a restart", row["claim_id"]),
+            )
+            step(
                 conn,
                 row["claim_id"],
                 row["run_id"] or "",

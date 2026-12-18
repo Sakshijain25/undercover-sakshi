@@ -21,6 +21,7 @@ def test_list_claims():
         "decision": None,
         "payout": None,
         "last_run_error": None,
+        "failed_runs": 0,
     }
 
 

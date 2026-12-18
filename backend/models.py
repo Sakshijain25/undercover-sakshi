@@ -4,7 +4,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-Status = Literal["waiting", "in_progress", "waiting_for_sign_off", "decided"]
+Status = Literal[
+    "waiting", "in_progress", "waiting_for_sign_off", "decided", "needs_handler"
+]
 DecisionKind = Literal["approve", "decline", "refer"]
 StepKind = Literal["action", "read", "refused", "reply", "error"]
 DocumentName = Literal["policy-wording", "claims-manual"]
@@ -53,6 +55,7 @@ class ClaimSummary(BaseModel):
     decision: DecisionKind | None
     payout: float | None
     last_run_error: str | None
+    failed_runs: int
 
 
 class Claim(BaseModel):
@@ -71,6 +74,7 @@ class Claim(BaseModel):
     amount_claimed: float
     status: Status
     last_run_error: str | None
+    failed_runs: int
     decision: Decision | None
     payment: Payment | None
     sign_off: SignOff | None
@@ -206,6 +210,22 @@ class Step(StepIn):
     step_id: int
     claim_id: str
     created_at: str
+
+
+class RunStart(BaseModel):
+    queue_run_id: str = Field(description='The queue run it belongs to, or "".')
+
+
+class ClaimRun(BaseModel):
+    run_id: str
+
+
+class RunEnd(BaseModel):
+    error: str = Field(description='Why the run failed, or "" if it didn\'t raise.')
+
+
+class Outcome(BaseModel):
+    outcome: str
 
 
 class QueueState(BaseModel):

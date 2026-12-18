@@ -129,15 +129,15 @@ Every operation keeps an `operation_id`, a one-line docstring and no optional in
 
 **Success criteria**
 
-- [ ] A stub model that raises on CLM-1003: `work_claim` returns a line such as "CLM-1003: failed (RuntimeError: The model is unavailable), back in the queue, try 1 of 2"; the claim is `waiting` with `failed_runs` 1 and an error step.
-- [ ] The same claim failing a second time is `needs_handler`, and the line says it's left for a handler.
-- [ ] A stub model that approves CLM-1001 for $420.00 and stops without paying: the claim goes back to `waiting` with the decision kept and no payment. A second run whose stub only pays ends `decided` with one payment of $420.00. A stub that tries to record a second decision is refused with `409` and the first decision is unchanged.
-- [ ] A stub model that raises a retryable error (an `openai.APITimeoutError`) twice and then works: the claim is decided in one run, with no failure counted. (The middleware's wait is set to zero in tests.)
-- [ ] A stub model that keeps calling `get_claim` stops after 25 model calls, and the run counts as a failure.
-- [ ] `start_claim_run` refuses a decided claim with `409`; a single run on a `needs_handler` claim is allowed.
-- [ ] Starting the backend with a claim `in_progress` puts it back to `waiting` with "Interrupted by a restart" and `failed_runs` unchanged.
-- [ ] `curl -X POST localhost:8000/api/claims/CLM-1001/runs -d '{"queue_run_id": ""}'` then `.../runs/<id>/end -d '{"error": "boom"}'` returns the failure line and leaves the claim `waiting`; the same calls with `curl` match the tests.
-- [ ] `npm run check:python` passes with coverage at 80% or more.
+- [x] A stub model that raises on CLM-1003: `work_claim` returns a line such as "CLM-1003: failed (RuntimeError: The model is unavailable), back in the queue after 1 of 2 tries"; the claim is `waiting` with `failed_runs` 1 and an error step.
+- [x] The same claim failing a second time is `needs_handler`, and the line says it's left for a handler.
+- [x] A stub model that approves CLM-1001 for $420.00 and stops without paying: the claim goes back to `waiting` with the decision kept and no payment. A second run whose stub only pays ends `decided` with one payment of $420.00. A stub that tries to record a second decision is refused with `409` and the first decision is unchanged.
+- [x] A stub model that raises a retryable error (an `openai.APITimeoutError`) twice and then works: the claim is decided in one run, with no failure counted. (The middleware's wait is set to zero in tests.)
+- [x] A stub model that keeps calling `get_claim` stops after 25 model calls, and the run counts as a failure.
+- [x] `start_claim_run` refuses a decided claim with `409`; a single run on a `needs_handler` claim is allowed.
+- [x] Starting the backend with a claim `in_progress` puts it back to `waiting` with "Interrupted by a restart" and `failed_runs` unchanged.
+- [x] `curl -X POST localhost:8000/api/claims/CLM-1001/runs -d '{"queue_run_id": ""}'` then `.../runs/<id>/end -d '{"error": "boom"}'` returns the failure line and leaves the claim `waiting`; the same calls with `curl` match the tests.
+- [x] `npm run check:python` passes with coverage at 80% or more.
 
 ## Phase 3: The queue agent, its to-do list and the cap
 

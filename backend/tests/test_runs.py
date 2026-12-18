@@ -101,13 +101,22 @@ def test_a_run_that_stops_without_a_decision(at_once, monkeypatch):
     )
 
 
-def test_an_unpaid_approval_is_cleared(at_once, monkeypatch):
-    model = script(decision("CLM-1001", "approve", 420), "Approved.")
-    monkeypatch.setattr(agent, "model", lambda: model)
+def test_an_unpaid_approval_is_kept_and_paid_on_the_next_try(at_once, monkeypatch):
+    models = iter(
+        [
+            script(decision("CLM-1001", "approve", 420), "Approved."),
+            script(
+                decision("CLM-1001", "approve", 500),
+                ("pay_claim", {"claim_id": "CLM-1001", "amount": 420}),
+                "Paid.",
+            ),
+        ]
+    )
+    monkeypatch.setattr(agent, "model", lambda: next(models))
     client.post("/api/claims/CLM-1001/run")
     returned = claim("CLM-1001")
     assert returned["status"] == "waiting"
-    assert returned["decision"] is None
+    assert returned["decision"]["payout"] == 420.0
     assert returned["payment"] is None
     assert (
         returned["last_run_error"] == "The agent approved the claim but didn't pay it."
@@ -115,6 +124,14 @@ def test_an_unpaid_approval_is_cleared(at_once, monkeypatch):
     assert "Recorded decision: approve, $420.00" in [
         s["title"] for s in steps("CLM-1001")
     ]
+    client.post("/api/claims/CLM-1001/run")
+    paid = claim("CLM-1001")
+    assert paid["status"] == "decided"
+    assert paid["decision"]["payout"] == 420.0
+    assert paid["payment"]["amount"] == 420.0
+    titles = [s["title"] for s in steps("CLM-1001")]
+    assert "Decision refused: approve, $500.00" in titles
+    assert titles.count("Paid $420.00") == 1
 
 
 def test_a_failed_claim_can_run_again(at_once, monkeypatch):
@@ -131,12 +148,15 @@ def test_a_failed_claim_can_run_again(at_once, monkeypatch):
 
 
 def test_a_restart_returns_claims_left_in_progress():
-    run_id = runs.start("CLM-1001")
+    with db.connect() as conn:
+        run_id = runs.start(conn, "CLM-1001", "")
+        conn.execute("UPDATE claims SET failed_runs = 1 WHERE claim_id = 'CLM-1001'")
     with TestClient(app):
         pass
     returned = claim("CLM-1001")
     assert returned["status"] == "waiting"
     assert returned["last_run_error"] == "Interrupted by a restart"
+    assert returned["failed_runs"] == 1
     last = steps("CLM-1001")[-1]
     assert (last["title"], last["run_id"]) == ("Interrupted by a restart", run_id)
 

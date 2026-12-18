@@ -7,10 +7,22 @@ from typing import Any, Literal
 import httpx
 from dotenv import load_dotenv
 from langchain.agents import create_agent
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    ModelCallLimitMiddleware,
+    ModelRetryMiddleware,
+    ToolRetryMiddleware,
+)
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, ToolCall, ToolMessage
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
+from openai import (
+    APIConnectionError,
+    APITimeoutError,
+    InternalServerError,
+    RateLimitError,
+)
 from pydantic import BaseModel, Field, SecretStr
 
 load_dotenv(override=True)
@@ -20,6 +32,14 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 REFUSED = "Refused: "
 DOCUMENTS = {"policy-wording": "policy wording", "claims-manual": "claims manual"}
+MODEL_ERRORS = (
+    APITimeoutError,
+    APIConnectionError,
+    RateLimitError,
+    InternalServerError,
+)
+RETRY_DELAY = 2.0
+CLAIM_MODEL_CALLS = 25
 
 
 def backend() -> httpx.Client:
@@ -103,7 +123,24 @@ def model() -> ChatOpenAI:
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         reasoning_effort=None if name else "low",
         timeout=120,
+        max_retries=0,
     )
+
+
+def middleware(model_calls: int) -> list[AgentMiddleware[Any, Any]]:
+    """Retry the model and the backend when they fail for a moment; cap model calls."""
+    return [
+        ModelRetryMiddleware(
+            max_retries=2,
+            retry_on=MODEL_ERRORS,
+            on_failure="error",
+            initial_delay=RETRY_DELAY,
+        ),
+        ToolRetryMiddleware(
+            max_retries=2, retry_on=(httpx.TransportError,), initial_delay=RETRY_DELAY
+        ),
+        ModelCallLimitMiddleware(run_limit=model_calls, exit_behavior="error"),
+    ]
 
 
 def money(amount: float) -> str:
@@ -186,7 +223,10 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     """Work one claim, recording each step with the backend; return its last reply."""
     instructions = json.loads(call("GET", "/api/agent/instructions"))["text"]
     agent = create_agent(
-        llm or model(), tools=TOOLS, system_prompt=f"{instructions}\n\n{contents()}"
+        llm or model(),
+        tools=TOOLS,
+        system_prompt=f"{instructions}\n\n{contents()}",
+        middleware=middleware(CLAIM_MODEL_CALLS),
     )
     calls: dict[str, ToolCall] = {}
     reply = ""
@@ -196,8 +236,19 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
         stream_mode="updates",
     ):
         for value in update.values():
-            for message in value["messages"]:
+            for message in (value or {}).get("messages", []):
                 record(claim_id, thread_id, message, calls)
                 if isinstance(message, AIMessage) and message.text:
                     reply = message.text
     return reply
+
+
+def work(claim_id: str, run_id: str) -> str:
+    """Work a claim's run with a fresh agent, then end the run; return the outcome."""
+    error = ""
+    try:
+        run(claim_id, run_id)
+    except Exception as exc:  # any failure must still end the run
+        error = f"{type(exc).__name__}: {exc}"
+    ended = call("POST", f"/api/claims/{claim_id}/runs/{run_id}/end", {"error": error})
+    return json.loads(ended)["outcome"]

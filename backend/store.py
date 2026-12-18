@@ -43,7 +43,8 @@ def list_claims(conn: sqlite3.Connection) -> list[ClaimSummary]:
     """Return the queue in order, with each claim's customer and decision."""
     rows = conn.execute(
         """
-        SELECT c.data, c.status, c.last_run_error, d.decision, d.payout,
+        SELECT c.data, c.status, c.last_run_error, c.failed_runs,
+               d.decision, d.payout,
                json_extract(cu.data, '$.name') AS customer_name
         FROM claims c
         JOIN records cu
@@ -77,6 +78,7 @@ def get_claim(conn: sqlite3.Connection, claim_id: str) -> Claim:
             "customer_name": record(conn, "customer", data["customer_id"])["name"],
             "status": row["status"],
             "last_run_error": row["last_run_error"],
+            "failed_runs": row["failed_runs"],
             "decision": dict(decision) if decision else None,
             "payment": dict(payment) if payment else None,
             "sign_off": {
