@@ -7,6 +7,8 @@ import {
   workQueue,
 } from "../api";
 import { QueueTable } from "../components/QueueTable";
+import { RunCard } from "../components/RunCard";
+import { WorkQueue } from "../components/WorkQueue";
 import { StatusFilters } from "../components/StatusFilters";
 import { useLoad } from "../useLoad";
 
@@ -30,15 +32,13 @@ export function QueuePage() {
   const [filter, setFilter] = useState<Status>();
 
   const claims = data?.claims ?? [];
-  const running = data?.queue.running ?? false;
   const run = data?.queue.run;
-  const waiting = claims.filter((c) => c.status === "waiting").length;
   const shown = claims.filter((c) => !filter || c.status === filter);
   const problem = actionError ?? error;
 
-  const startQueue = () => {
+  const startQueue = (limit: number) => {
     setActionError(undefined);
-    workQueue(waiting).then(reload, (e: unknown) => {
+    workQueue(limit).then(reload, (e: unknown) => {
       setActionError(errorMessage(e));
     });
   };
@@ -50,25 +50,16 @@ export function QueuePage() {
           <h1>Claims queue</h1>
           <p className="tagline">Every claim, and where it stands.</p>
         </div>
-        <div className="hero-action">
-          <button
-            type="button"
-            className="button"
-            disabled={running || waiting === 0}
-            onClick={startQueue}
-          >
-            Work the queue
-          </button>
-          {running && run && (
-            <p className="working" role="status">
-              Working the queue, {run.claims_worked} of {run.limit} claims
-              started
-            </p>
-          )}
-        </div>
+        <WorkQueue
+          waiting={claims.filter((c) => c.status === "waiting").length}
+          run={run}
+          onStart={startQueue}
+        />
       </section>
 
       {problem && <p className="error">{problem}</p>}
+
+      {run && <RunCard run={run} />}
 
       <StatusFilters claims={claims} filter={filter} onChange={setFilter} />
 

@@ -173,11 +173,11 @@ Every operation keeps an `operation_id`, a one-line docstring and no optional in
 
 **Success criteria**
 
-- [ ] Vitest tests with mocked API calls: Work the queue posts the number in the field; the to-do list shows each status with its label and color; the summary appears when the run ends; the Left for a handler filter; the sections read on a claim; Run agent on a claim left for a handler; both sets of instructions.
-- [ ] With the Playwright MCP server after `npm run seed`: the queue shows 25 Waiting, the field reads 25, and the page has no "This run" card yet.
-- [ ] After a claim is set up with `curl` as having read steps and a decision, its page lists the sections read.
-- [ ] Screenshots in light and dark mode of the to-do list follow the brand: pastel pills with Ink text, rounded cards, no edge borders.
-- [ ] `npm run check:ts` passes with coverage at 80% or more.
+- [x] Vitest tests with mocked API calls: Work the queue posts the number in the field; the to-do list shows each status with its label and color; the summary appears when the run ends; the Left for a handler filter; the sections read on a claim; Run agent on a claim left for a handler; both sets of instructions.
+- [x] In the browser (a Playwright script, since the Playwright MCP server isn't connected in this session) after `npm run seed`: the queue shows 25 Waiting, the field reads 25, and the page has no "This run" card yet.
+- [x] After a claim is set up with `curl` as having read steps and a decision, its page lists the sections read.
+- [x] Screenshots in light and dark mode of the to-do list (on a sample run put straight into the dev database, then reseeded) follow the brand: pastel pills with Ink text, rounded cards, no edge borders.
+- [x] `npm run check:ts` passes with coverage at 80% or more.
 
 ## Phase 5: End-to-end tests, a live run of five, and handover
 

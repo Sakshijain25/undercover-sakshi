@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import {
   type Claim,
+  type Status,
   errorMessage,
   getClaim,
   getCustomer,
@@ -16,10 +17,14 @@ import {
 } from "../components/ClaimDetails";
 import { DecisionCard, MessageCard, PaymentCard } from "../components/Outcome";
 import { Pill, StatusPill } from "../components/Pills";
+import { RunFailure } from "../components/RunFailure";
+import { SectionsRead } from "../components/SectionsRead";
 import { SignOffPanel } from "../components/SignOff";
 import { Steps } from "../components/Steps";
 import { label } from "../format";
 import { useLoad } from "../useLoad";
+
+const RUNNABLE = new Set<Status>(["waiting", "needs_handler"]);
 
 function inProgress({ claim }: { claim: Claim }) {
   return claim.status === "in_progress";
@@ -77,7 +82,7 @@ export function ClaimPage() {
             <StatusPill status={claim.status} />
             {claim.last_run_error && <Pill tone="rose">Last run failed</Pill>}
           </span>
-          {claim.status === "waiting" && (
+          {RUNNABLE.has(claim.status) && (
             <button type="button" className="button" onClick={start}>
               Run agent
             </button>
@@ -85,11 +90,7 @@ export function ClaimPage() {
         </div>
       </header>
       {problem && <p className="error">{problem}</p>}
-      {claim.last_run_error && (
-        <p className="alert">
-          The agent's last run didn't finish this claim: {claim.last_run_error}
-        </p>
-      )}
+      <RunFailure claim={claim} />
 
       <div className="columns">
         <div className="column">
@@ -109,6 +110,7 @@ export function ClaimPage() {
               />
             )}
           </PaymentCard>
+          <SectionsRead steps={steps} />
           <Steps steps={steps} working={claim.status === "in_progress"} />
         </div>
       </div>

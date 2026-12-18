@@ -296,3 +296,67 @@ it("copies the draft message", async () => {
   expect(await screen.findByRole("button", { name: "Copied" })).toBeDefined();
   expect(writeText).toHaveBeenCalledWith(DECISION.customer_message);
 });
+
+it("shows what the agent read, run by run", async () => {
+  mockApi(
+    claimRoutes(DECIDED, [
+      step(1, "Read claims manual 9. Repeat claims", { kind: "read" }),
+      step(2, "Run failed, returned to the queue", { kind: "error" }),
+      step(3, "Read policy wording 3. Trip Delay", {
+        kind: "read",
+        run_id: "run-2",
+      }),
+      step(4, "Read claim CLM-1001", { run_id: "run-2" }),
+    ]),
+  );
+  renderClaim();
+  const read = await section("What the agent read");
+  expect(read.getByText("Run 1")).toBeDefined();
+  expect(read.getByText("Claims manual 9. Repeat claims")).toBeDefined();
+  expect(read.getByText("Policy wording 3. Trip Delay")).toBeDefined();
+  expect(read.queryByText(/CLM-1001/)).toBeNull();
+  const steps = await section("The agent's steps");
+  expect(
+    steps.getByText("Read claims manual 9. Repeat claims").closest("li")
+      ?.className,
+  ).toContain("step-read");
+});
+
+it("says when the agent hasn't read anything yet", async () => {
+  mockApi(claimRoutes(CLAIM));
+  renderClaim();
+  const read = await section("What the agent read");
+  expect(read.getByText(/hasn't read any sections/)).toBeDefined();
+});
+
+it("counts the failed runs", async () => {
+  mockApi(claimRoutes({ ...CLAIM, last_run_error: "boom", failed_runs: 1 }));
+  renderClaim();
+  expect(
+    (await screen.findByText(/The agent's last run didn't finish/)).textContent,
+  ).toContain("Failed runs: 1 of 2.");
+});
+
+it("runs the agent on a claim left for a handler", async () => {
+  const calls = mockApi({
+    ...claimRoutes({
+      ...CLAIM,
+      status: "needs_handler",
+      last_run_error: "boom",
+      failed_runs: 2,
+    }),
+    "POST /api/claims/CLM-1001/run": () => ({
+      ...CLAIM,
+      status: "in_progress",
+    }),
+  });
+  renderClaim();
+  expect(await screen.findByText("Left for a handler")).toBeDefined();
+  expect(
+    screen.getByText(/couldn't finish this claim in 2 tries/).textContent,
+  ).toContain("Its last run: boom");
+  fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+  await vi.waitFor(() => {
+    expect(calls).toContain("POST /api/claims/CLM-1001/run");
+  });
+});

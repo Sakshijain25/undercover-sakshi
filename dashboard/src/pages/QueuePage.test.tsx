@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
-import { RUN, SUMMARIES, mockApi, queueRoutes, reply } from "../testing";
+import { IDLE, RUN, SUMMARIES, mockApi, queueRoutes, reply } from "../testing";
 import { QueuePage } from "./QueuePage";
 
 afterEach(() => {
@@ -170,4 +170,135 @@ it("keeps up to date while the queue is worked, then stops checking", async () =
   const checked = calls.length;
   await act(() => vi.advanceTimersByTimeAsync(6000));
   expect(calls).toHaveLength(checked);
+});
+
+it("works as many claims as the handler asks", async () => {
+  const posted: string[] = [];
+  mockApi(
+    queueRoutes({
+      "POST /api/queue/run": (init) => {
+        posted.push(typeof init?.body === "string" ? init.body : "");
+        return IDLE;
+      },
+    }),
+  );
+  renderQueue();
+  const field = await screen.findByRole("spinbutton", {
+    name: "Claims to work",
+  });
+  await vi.waitFor(() => {
+    expect((field as HTMLInputElement).value).toBe("2");
+  });
+  fireEvent.change(field, { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Work the queue" }));
+  await vi.waitFor(() => {
+    expect(posted).toEqual(['{"limit":1}']);
+  });
+  fireEvent.change(field, { target: { value: "" } });
+  expect(
+    screen
+      .getByRole("button", { name: "Work the queue" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+});
+
+it("shows the agent's to-do list for the run", async () => {
+  mockApi(
+    queueRoutes({
+      "GET /api/queue": () => ({
+        running: true,
+        waiting: 1,
+        run: {
+          ...RUN,
+          claims_worked: 3,
+          todos: [
+            { content: "Work CLM-1001", claim_id: "CLM-1001", status: "done" },
+            {
+              content: "Work CLM-1002",
+              claim_id: "CLM-1002",
+              status: "in_progress",
+            },
+            { content: "Work CLM-1003", claim_id: "CLM-1003", status: "to_do" },
+            {
+              content: "Work CLM-1004",
+              claim_id: "CLM-1004",
+              status: "left_for_handler",
+            },
+          ],
+        },
+      }),
+    }),
+  );
+  renderQueue();
+  const card = within(await screen.findByRole("region", { name: "This run" }));
+  expect(card.getByText("Running")).toBeDefined();
+  expect(card.getByText(/3 of 5 claims worked/)).toBeDefined();
+  const items = within(
+    card.getByRole("list", { name: "The agent's to-do list" }),
+  ).getAllByRole("listitem");
+  expect(items.map((item) => item.textContent)).toEqual([
+    "DoneWork CLM-1001CLM-1001",
+    "In progressWork CLM-1002CLM-1002",
+    "To doWork CLM-1003CLM-1003",
+    "Left for a handlerWork CLM-1004CLM-1004",
+  ]);
+  expect(within(items[3]).getByText("Left for a handler").className).toContain(
+    "tone-rose",
+  );
+  expect(
+    within(items[0])
+      .getByRole("link", { name: "CLM-1001" })
+      .getAttribute("href"),
+  ).toBe("/claims/CLM-1001");
+});
+
+it("shows the summary when the run ends", async () => {
+  mockApi(
+    queueRoutes({
+      "GET /api/queue": () => ({
+        running: false,
+        waiting: 1,
+        run: {
+          ...RUN,
+          status: "finished",
+          summary: "Worked five claims and paid $1,200.00.",
+          finished_at: "2026-12-18T09:10:00+00:00",
+        },
+      }),
+    }),
+  );
+  renderQueue();
+  expect(
+    await screen.findByText("Worked five claims and paid $1,200.00."),
+  ).toBeDefined();
+  expect(screen.getByText("Finished")).toBeDefined();
+  expect(screen.getByText("The agent kept no to-do list.")).toBeDefined();
+});
+
+it("says the agent is planning before its list arrives", async () => {
+  mockApi(
+    queueRoutes({
+      "GET /api/queue": () => ({ running: true, waiting: 2, run: RUN }),
+    }),
+  );
+  renderQueue();
+  expect(
+    await screen.findByText("The agent is planning its work."),
+  ).toBeDefined();
+});
+
+it("filters the claims left for a handler", async () => {
+  mockApi(
+    queueRoutes({
+      "GET /api/claims": () => [
+        ...SUMMARIES,
+        { ...SUMMARIES[0], claim_id: "CLM-1004", status: "needs_handler" },
+      ],
+    }),
+  );
+  renderQueue();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Left for a handler 1" }),
+  );
+  expect(screen.getAllByRole("row")).toHaveLength(2);
 });

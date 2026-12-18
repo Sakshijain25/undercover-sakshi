@@ -1,6 +1,6 @@
 # Status
 
-The claims pilot from `docs/PLAN.md` is built: all six phases are done. The agent's harness from `docs/PLAN_HARNESS.md` is in progress: Phases 1 to 3 are done.
+The claims pilot from `docs/PLAN.md` is built: all six phases are done. The agent's harness from `docs/PLAN_HARNESS.md` is in progress: Phases 1 to 4 are done.
 
 ## What's built
 
@@ -15,8 +15,8 @@ The claims pilot from `docs/PLAN.md` is built: all six phases are done. The agen
 - `agent/main.py`: the claim agent, `run(claim_id, thread_id)`, built with `create_agent` on OpenRouter (`deepseek/deepseek-v4.1-flash` with low reasoning effort, or the model in `MODEL_NAME`). Its six tools call the backend: `get_claim`, `get_policy`, `get_customer`, `read_section`, `record_decision` and `pay_claim`. Its system prompt is its instructions, `backend/instructions/claim.md`, and the contents of the policy wording and the claims manual, all fetched from the backend; it reads the sections it needs with `read_section`, each one a step of kind `read`. It posts each step to the backend as it goes. Its middleware retries the model on timeouts, rate limits, connection and server errors (three tries), retries a tool when the backend can't be reached, and ends a run after 25 model calls. `work(claim_id, run_id)` runs a fresh agent on a started run, catches any failure and ends the run through the API.
 - The policy wording and the claims manual are seeded by numbered section; `list_sections` and `read_section` serve them.
 - `dashboard/`: React with `react-router`, in the pastel brand of `docs/BRAND.md`, with light and dark mode:
-  - `/`: the queue, with a count for each status that filters the list, and "Work the queue". It refreshes every two seconds while work is going on.
-  - `/claims/:claimId`: a claim in full, its policy and customer, the agent's decision, the draft message to the customer (with Copy; it's never sent), the payment, and the agent's steps run by run. "Run agent" starts the agent on a waiting claim, and the steps update every second while it works. A payout over $1,000 shows the sign-off panel: choose a handler, then "Sign off and pay".
+  - `/`: the queue, with a count for each status (including Left for a handler) that filters the list, a "Claims to work" field (set to the number waiting) and "Work the queue". "This run" shows the queue agent's to-do list for the current or last run, each item with its status, how many claims it has worked, and its summary once it ends. It refreshes every two seconds while work is going on.
+  - `/claims/:claimId`: a claim in full, its policy and customer, the agent's decision, the draft message to the customer (with Copy; it's never sent), the payment, and the agent's steps run by run. "What the agent read" lists the sections of the wording and the manual it read, run by run. "Run agent" starts the agent on a claim that's waiting or left for a handler, and the steps update every second while it works. A failed run shows its reason and the failed runs so far. A payout over $1,000 shows the sign-off panel: choose a handler, then "Sign off and pay".
   - `/instructions`: both sets of the agent's instructions, read only.
 - `e2e/`: Playwright tests of the queue, a claim, the instructions, the steps timeline and sign-off. They run their own backend on port 8001 and dashboard on port 5174, with a database of their own (`e2e/undercover.db`) seeded fresh each run, and never start the agent.
 

@@ -235,7 +235,8 @@ pre {
   }
 }
 
-.status-waiting {
+.status-waiting,
+.tone-periwinkle {
   --tone: var(--periwinkle);
 }
 
@@ -497,6 +498,10 @@ td {
   );
 }
 
+.step-read {
+  background: color-mix(in srgb, var(--lavender) var(--tint-soft), transparent);
+}
+
 .step-refused,
 .step-error {
   background: color-mix(in srgb, var(--rose) var(--tint-strong), transparent);
@@ -620,4 +625,74 @@ select {
 
 .sign-off .error {
   margin: 12px 0 0;
+}
+
+/* The queue agent's run */
+
+.run-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.run-head h2 {
+  margin: 0;
+}
+
+.todos {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.todo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  animation: arrive 0.3s ease-out;
+}
+
+.todo .pill {
+  min-width: 9.5rem;
+  justify-content: center;
+}
+
+.run-summary {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mint) var(--tint-soft), transparent);
+}
+
+.limit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.limit label {
+  font-weight: 600;
+}
+
+input[type="number"] {
+  width: 5.5rem;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-family: "JetBrains Mono", monospace;
+  box-shadow: var(--shadow);
+}
+
+.sections-read {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.sections-read li {
+  padding: 4px 0;
 }

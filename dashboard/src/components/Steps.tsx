@@ -1,13 +1,6 @@
 import type { Step } from "../api";
 import { time } from "../format";
-
-function byRun(steps: Step[]): Step[][] {
-  const runs = new Map<string, Step[]>();
-  for (const step of steps) {
-    runs.set(step.run_id, [...(runs.get(step.run_id) ?? []), step]);
-  }
-  return [...runs.values()];
-}
+import { byRun } from "../steps";
 
 export function Steps({
   steps,
