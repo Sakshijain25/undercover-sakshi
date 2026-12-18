@@ -1,6 +1,6 @@
 # Status
 
-The claims pilot from `docs/PLAN.md` is built: all six phases are done. The agent's harness from `docs/PLAN_HARNESS.md` is in progress: Phases 1 to 4 are done.
+The claims pilot from `docs/PLAN.md` is built: all six phases are done. The agent's harness from `docs/PLAN_HARNESS.md` is built: all five phases are done. A live run of five claims on DeepSeek V4.1 Flash worked them in under two minutes, with the to-do list and summary on the dashboard.
 
 ## What's built
 
@@ -18,7 +18,7 @@ The claims pilot from `docs/PLAN.md` is built: all six phases are done. The agen
   - `/`: the queue, with a count for each status (including Left for a handler) that filters the list, a "Claims to work" field (set to the number waiting) and "Work the queue". "This run" shows the queue agent's to-do list for the current or last run, each item with its status, how many claims it has worked, and its summary once it ends. It refreshes every two seconds while work is going on.
   - `/claims/:claimId`: a claim in full, its policy and customer, the agent's decision, the draft message to the customer (with Copy; it's never sent), the payment, and the agent's steps run by run. "What the agent read" lists the sections of the wording and the manual it read, run by run. "Run agent" starts the agent on a claim that's waiting or left for a handler, and the steps update every second while it works. A failed run shows its reason and the failed runs so far. A payout over $1,000 shows the sign-off panel: choose a handler, then "Sign off and pay".
   - `/instructions`: both sets of the agent's instructions, read only.
-- `e2e/`: Playwright tests of the queue, a claim, the instructions, the steps timeline and sign-off. They run their own backend on port 8001 and dashboard on port 5174, with a database of their own (`e2e/undercover.db`) seeded fresh each run, and never start the agent.
+- `e2e/`: Playwright tests of the queue, a claim, both sets of instructions, the steps timeline, sign-off, the queue agent's to-do list and summary, the "Claims to work" field, a claim left for a handler and the sections the agent read. They run their own backend on port 8001 and dashboard on port 5174, with a database of their own (`e2e/undercover.db`) seeded fresh each run, and never start the agent: the to-do list and starting a queue run are mocked in the browser.
 
 ## How to run it
 
@@ -35,6 +35,8 @@ Each agent run calls the model in `MODEL_NAME`, or DeepSeek V4.1 Flash, with `OP
 
 ## Known limits
 
-- Runs live in the backend's process, so restarting the backend, including `npm run dev` reloading after a change to `backend/`, stops them. Their claims go back to waiting.
+- Runs live in the backend's process, so restarting the backend, including `npm run dev` reloading after a change to `backend/`, stops them. Their claims go back to waiting, without counting a failure, and a queue run that was going is stopped.
+- The queue agent works one claim at a time.
+- The project needs Node 22 or later (see `package.json`). If `npm run e2e` stops with `ENOSPC: System limit for number of file watchers reached`, the machine is out of file watchers: close other dev servers or run it with `CHOKIDAR_USEPOLLING=1`.
 - Sign-off picks a handler by name, since the pilot has no sign-in.
 - Nothing scores the agent against the handlers' decisions in `data/evals/` yet.

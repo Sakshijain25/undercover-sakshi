@@ -22,11 +22,17 @@ test("a claim shows in full, with its policy and the customer's history", async 
   ).toContainText("The agent hasn't decided this claim yet.");
 });
 
-test("the agent's instructions are read only", async ({ page }) => {
+test("both sets of the agent's instructions are read only", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Agent's instructions" }).click();
-  await expect(page.locator("pre.instructions")).toContainText(
-    "# The UnderCover Agent",
+  await expect(page.locator("pre.instructions")).toHaveCount(2);
+  await expect(
+    page.getByRole("heading", { name: "Running the queue" }),
+  ).toBeVisible();
+  await expect(page.locator("pre.instructions").last()).toContainText(
+    "# Working a claim",
   );
   await expect(page.getByText("Read only")).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);

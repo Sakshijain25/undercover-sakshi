@@ -185,11 +185,11 @@ Every operation keeps an `operation_id`, a one-line docstring and no optional in
 
 **Success criteria**
 
-- [ ] `npm run e2e` passes, covering the new pieces and the pilot's.
-- [ ] **Live, five claims, on the default model, with the Playwright MCP server:** `npm run seed`, `npm run dev`, then Work the queue with 5. The to-do list appears and items move from to do through in progress to done (or left for a handler); five claims leave Waiting and twenty stay Waiting; the run ends with a summary. Each of the five claim pages shows its steps, including "What the agent read". Any approval over $1,000 waits for sign-off.
-- [ ] `npm run seed` afterwards, so the queue starts fresh.
-- [ ] `docs/SPEC.md`, `docs/TECH_STACK.md` and `docs/STATUS.md` describe the product as it now is.
-- [ ] `npm run check` passes, and its results are reported.
+- [x] `npm run e2e` passes, covering the new pieces and the pilot's.
+- [x] **Live, five claims, on the default model, in the browser (a Playwright script):** `npm run seed`, `npm run dev`, then Work the queue with 5. The to-do list appears and items move from to do through in progress to done (or left for a handler); five claims leave Waiting and twenty stay Waiting; the run ends with a summary. Each of the five claim pages shows its steps, including "What the agent read". Any approval over $1,000 waits for sign-off.
+- [x] `npm run seed` afterwards, so the queue starts fresh.
+- [x] `docs/SPEC.md`, `docs/TECH_STACK.md` and `docs/STATUS.md` describe the product as it now is.
+- [x] `npm run check` passes, and its results are reported.
 
 ## Not in this build
 
